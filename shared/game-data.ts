@@ -1,0 +1,106 @@
+// Données de jeu partagées entre serveur, écran TV et téléphones.
+
+export type GameId = 'roulette' | 'slots' | 'bouchon' | 'course';
+
+export const GAME_INFO: Record<GameId, { name: string; icon: string; tagline: string; unit: string }> = {
+  roulette: { name: 'La Roulette', icon: '🎡', tagline: 'Misez vos gorgées, la bille décide.', unit: 'tours de roue' },
+  slots: { name: 'La Machine à sous', icon: '🎰', tagline: 'Chacun son tour, remplis ta cagnotte.', unit: 'tours par joueur' },
+  bouchon: { name: 'Le Bouchon', icon: '🍾', tagline: 'Garde le pouce appuyé… lâche avant que ça saute !', unit: 'bouteilles' },
+  course: { name: 'La Course', icon: '🏇', tagline: 'Pariez sur le bon canasson.', unit: 'courses' },
+};
+
+export const DEFAULT_ROUNDS: Record<GameId, number> = { roulette: 3, slots: 4, bouchon: 2, course: 2 };
+
+/** Plafonds de mise (en gorgées). Calibrés pour qu'une soirée par défaut tourne autour de 30 gorgées max par joueur. */
+export const LIMITS = {
+  rouletteBet: 2, // par pari
+  rouletteTotal: 3, // total par tour
+  bouchonBet: 2,
+  courseBet: 3,
+  daredevilBonus: 1,
+};
+
+export const AVATARS = ['🦊', '🐸', '🐼', '🦁', '🐙', '🦄', '🐯', '🐵', '🐧', '🐻', '🐨', '🦖', '🐷', '🐰', '🦉', '🐲', '👽', '🤠', '🦩', '🐝'];
+export const COLORS = ['#ff4d6d', '#ffb703', '#3ddc97', '#4cc9f0', '#b388ff', '#ff8fab', '#f77f00', '#90e0ef', '#c0f03c', '#ffd6a5', '#e0aaff', '#06d6a0'];
+
+export const INTENSITIES = [
+  { id: 'apero', label: 'Apéro', mult: 0.5 },
+  { id: 'soiree', label: 'Soirée', mult: 1 },
+  { id: 'fin', label: 'Fin de soirée', mult: 2 },
+] as const;
+
+/** Nombre max de gorgées qu'un joueur peut recevoir dans une même distribution. */
+export const RECEIVE_CAP = 4;
+
+// ---------------------------------------------------------------- Roulette
+export const WHEEL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+export const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+export const numberColor = (n: number) => (n === 0 ? 'vert' : REDS.has(n) ? 'rouge' : 'noir');
+
+export type Payout = number | 'culsec';
+export interface BetInfo { key: string; label: string; short: string; payout: Payout; simple: boolean; numbers: number[] }
+
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const ALL = range(1, 36);
+
+function buildBets(): Record<string, BetInfo> {
+  const b: Record<string, BetInfo> = {};
+  const add = (key: string, label: string, short: string, payout: Payout, simple: boolean, numbers: number[]) =>
+    (b[key] = { key, label, short, payout, simple, numbers });
+  add('rouge', 'Rouge', 'Rouge', 1, true, ALL.filter((n) => REDS.has(n)));
+  add('noir', 'Noir', 'Noir', 1, true, ALL.filter((n) => !REDS.has(n)));
+  add('pair', 'Pair', 'Pair', 1, true, ALL.filter((n) => n % 2 === 0));
+  add('impair', 'Impair', 'Impair', 1, true, ALL.filter((n) => n % 2 === 1));
+  add('manque', 'Manque (1-18)', '1-18', 1, true, range(1, 18));
+  add('passe', 'Passe (19-36)', '19-36', 1, true, range(19, 36));
+  for (let d = 1; d <= 3; d++) add('d' + d, `${d === 1 ? '1re' : d + 'e'} douzaine (${(d - 1) * 12 + 1}-${d * 12})`, `D${d}`, 2, false, range((d - 1) * 12 + 1, d * 12));
+  for (let c = 1; c <= 3; c++) add('c' + c, `Colonne ${c}`, `C${c}`, 2, false, ALL.filter((n) => (n - c) % 3 === 0));
+  for (let s = 1; s <= 6; s++) add('s' + s, `Sixain ${(s - 1) * 6 + 1}-${s * 6}`, `${(s - 1) * 6 + 1}-${s * 6}`, 4, false, range((s - 1) * 6 + 1, s * 6));
+  for (let n = 0; n <= 36; n++) add('n' + n, `Plein ${n}`, String(n), 'culsec', false, [n]);
+  return b;
+}
+export const BETS = buildBets();
+export const betWins = (key: string, n: number) => BETS[key]?.numbers.includes(n) ?? false;
+export const payoutLabel = (p: Payout) => (p === 'culsec' ? 'CUL SEC' : `×${p}`);
+
+// ---------------------------------------------------------------- Slots
+export type SymbolId = 'cherry' | 'lemon' | 'bell' | 'diamond' | 'seven' | 'beer' | 'skull';
+export const SYMBOLS: Record<SymbolId, { glyph: string; weight: number; triple: string }> = {
+  cherry: { glyph: '🍒', weight: 6, triple: '+1' },
+  lemon: { glyph: '🍋', weight: 5, triple: '+2' },
+  bell: { glyph: '🔔', weight: 4, triple: '+3' },
+  diamond: { glyph: '💎', weight: 3, triple: '+5' },
+  seven: { glyph: '7', weight: 1.4, triple: 'JACKPOT' },
+  beer: { glyph: '🍺', weight: 2, triple: 'bois 2' },
+  skull: { glyph: '💀', weight: 2, triple: 'bois ½ cagnotte' },
+};
+export const SYMBOL_IDS = Object.keys(SYMBOLS) as SymbolId[];
+export const TRIPLE_GAIN: Partial<Record<SymbolId, number>> = { cherry: 1, lemon: 2, bell: 3, diamond: 5 };
+
+// ---------------------------------------------------------------- Course
+export const HORSES = [
+  { name: 'Mojito Express', color: '#3ddc97' },
+  { name: 'Tequila Paf', color: '#ffb703' },
+  { name: 'Spritz Turbo', color: '#f77f00' },
+  { name: 'Petit Jaune', color: '#ffe66d' },
+  { name: "Ti'Punch Fusée", color: '#ff4d6d' },
+  { name: 'Rosé Tempête', color: '#ff8fab' },
+];
+/** Paliers de cote : probabilité de victoire → gain. Répartis au hasard à chaque course. */
+export const HORSE_TIERS: { p: number; payout: Payout }[] = [
+  { p: 0.3, payout: 1 },
+  { p: 0.24, payout: 1 },
+  { p: 0.18, payout: 2 },
+  { p: 0.13, payout: 3 },
+  { p: 0.09, payout: 4 },
+  { p: 0.06, payout: 'culsec' },
+];
+
+// ---------------------------------------------------------------- Événements entre les tables
+export const EVENTS = {
+  happyhour: { icon: '🍹', title: 'HAPPY HOUR', text: 'Tous les gains sont doublés à la prochaine table !' },
+  tournee: { icon: '🍻', title: 'TOURNÉE DU PATRON', text: 'Tout le monde boit 1 gorgée. Santé !' },
+  assurance: { icon: '🛡️', title: 'ASSURANCE', text: 'Le plus assoiffé reçoit un bouclier : les 3 prochaines gorgées reçues sont annulées.' },
+  vengeance: { icon: '😈', title: 'VENGEANCE', text: 'Celui qui a le moins bu boit 3 gorgées. Pas de jaloux !' },
+} as const;
+export type EventId = keyof typeof EVENTS;

@@ -1,0 +1,219 @@
+import { SYMBOLS, SYMBOL_IDS, TRIPLE_GAIN, type SymbolId } from '../../shared/game-data.ts';
+import { randInt, shuffle, weighted } from '../util.ts';
+import type { Game, Player, Room } from './game.ts';
+
+interface SpinResult {
+  reels: SymbolId[];
+  tease: boolean;
+  label: string;
+  kind: 'jackpot' | 'triple' | 'pair' | 'beer' | 'skull' | 'nothing';
+  gain: number; // ajouté à la cagnotte
+  drink: number; // bu immédiatement
+  stolenFrom?: string;
+}
+
+export class SlotsGame implements Game {
+  id = 'slots' as const;
+  phase: 'turn' | 'spin' | 'result' | 'double' | 'doubleResult' | 'final' = 'turn';
+  order: string[] = [];
+  turn = 0;
+  cagnotte: Record<string, number> = {};
+  votes = new Map<string, 'win' | 'lose'>();
+  last: SpinResult | null = null;
+  spinMs = 0;
+  spinStartedAt = 0;
+  doubleOffered = false;
+  coin: 0 | 1 | null = null; // 1 = doublé
+  voteResults: Record<string, boolean> = {};
+
+  constructor(private room: Room, private rounds: number) {}
+
+  get totalTurns() {
+    return this.order.length * this.rounds;
+  }
+  get activeId() {
+    return this.order[this.turn % this.order.length];
+  }
+
+  start() {
+    this.order = shuffle(this.room.active.map((p) => p.id));
+    this.order.forEach((id) => (this.cagnotte[id] = 0));
+    this.turn = -1;
+    this.nextTurn();
+  }
+
+  private nextTurn() {
+    this.turn++;
+    if (this.turn >= this.totalTurns) return this.finale();
+    const p = this.room.player(this.activeId);
+    if (!p) return this.nextTurn();
+    this.phase = 'turn';
+    this.votes.clear();
+    this.voteResults = {};
+    this.last = null;
+    this.coin = null;
+    this.doubleOffered = false;
+    this.room.fx(p, 'buzz', { pattern: [100, 60, 100] });
+    // un joueur déconnecté tire automatiquement
+    this.room.after(p.connected ? 15000 : 1500, () => this.pull(), true);
+  }
+
+  action(p: Player, type: string, data: any) {
+    if (type === 'slots:vote' && this.phase === 'turn' && p.id !== this.activeId && (data.vote === 'win' || data.vote === 'lose')) {
+      this.votes.set(p.id, data.vote);
+    }
+    if (type === 'slots:pull' && this.phase === 'turn' && p.id === this.activeId) this.pull();
+    if (type === 'slots:double' && this.phase === 'result' && this.doubleOffered && p.id === this.activeId) {
+      if (data.choice) this.doDouble();
+      else this.endTurn(800);
+    }
+  }
+
+  private roll(p: Player): SpinResult {
+    const reels = [0, 1, 2].map(() => weighted(SYMBOL_IDS, (s) => SYMBOLS[s].weight));
+    const [a, b, c] = reels;
+    const beers = reels.filter((s) => s === 'beer').length;
+    const r: SpinResult = { reels, tease: a === b, label: 'Rien du tout…', kind: 'nothing', gain: 0, drink: 0 };
+    if (a === b && b === c) {
+      if (a === 'seven') {
+        r.kind = 'jackpot';
+        const leader = this.order.filter((id) => id !== p.id).sort((x, y) => this.cagnotte[y] - this.cagnotte[x])[0];
+        if (leader && this.cagnotte[leader] > 0) {
+          const steal = Math.ceil(this.cagnotte[leader] / 2);
+          this.cagnotte[leader] -= steal;
+          r.gain = steal;
+          r.stolenFrom = leader;
+          r.label = `JACKPOT ! ${p.name} vole ${steal} gorgées à ${this.room.player(leader)?.name}`;
+        } else {
+          r.gain = this.room.scale(6, true);
+          r.label = `JACKPOT ! +${r.gain} dans la cagnotte`;
+        }
+      } else if (a === 'skull') {
+        r.kind = 'skull';
+        const half = Math.ceil(this.cagnotte[p.id] / 2);
+        this.cagnotte[p.id] -= half;
+        r.drink = half || this.room.scale(1);
+        r.label = half ? `TRIPLE CRÂNE ! ${p.name} boit la moitié de sa cagnotte (${half})` : `TRIPLE CRÂNE ! Cagnotte vide… ${r.drink} gorgées quand même`;
+      } else if (a === 'beer') {
+        r.kind = 'beer';
+        r.drink = this.room.scale(2);
+        r.label = `TOURNÉE PERSO ! ${p.name} boit ${r.drink}`;
+      } else {
+        r.kind = 'triple';
+        r.gain = this.room.scale(TRIPLE_GAIN[a]!, true);
+        r.label = `TRIPLE ${SYMBOLS[a].glyph} ! +${r.gain} dans la cagnotte`;
+      }
+    } else {
+      const pair = (a === b && a) || (b === c && b) || (a === c && a);
+      if (pair && pair !== 'beer' && pair !== 'skull') {
+        r.kind = 'pair';
+        r.gain = this.room.scale(1, true);
+        r.label = `Paire de ${SYMBOLS[pair].glyph} : +${r.gain}`;
+      }
+      if (beers) {
+        r.drink = this.room.scale(beers);
+        r.label = (r.kind === 'pair' ? r.label + ' — mais ' : '') + `${beers} 🍺 : ${p.name} boit ${r.drink}`;
+        if (r.kind === 'nothing') r.kind = 'beer';
+      }
+    }
+    return r;
+  }
+
+  private pull() {
+    if (this.phase !== 'turn') return;
+    const p = this.room.player(this.activeId)!;
+    this.room.stake(p, 1);
+    this.last = this.roll(p);
+    this.spinMs = this.last.tease ? 5600 : 3400;
+    this.spinStartedAt = Date.now();
+    this.phase = 'spin';
+    this.room.after(this.spinMs + 500, () => this.reveal());
+  }
+
+  private reveal() {
+    const p = this.room.player(this.activeId)!;
+    const r = this.last!;
+    this.cagnotte[p.id] += r.gain;
+    if (r.gain) p.stats.wins++;
+    p.stats.bestGain = Math.max(p.stats.bestGain, r.gain);
+    if (r.drink) this.room.drinkRaw(p, r.drink);
+    const won = r.gain > 0;
+    for (const [vid, v] of this.votes) {
+      const ok = (v === 'win') === won;
+      this.voteResults[vid] = ok;
+      const voter = this.room.player(vid);
+      if (!ok && voter) this.room.lose(voter, 1);
+      this.room.fx(voter, ok ? 'win' : 'lose');
+    }
+    this.room.fx(p, won ? 'win' : r.drink ? 'lose' : 'neutral');
+    this.phase = 'result';
+    this.doubleOffered = won && r.kind !== 'jackpot' && p.connected;
+    if (this.doubleOffered) this.room.after(9000, () => this.endTurn(0), true);
+    else this.endTurn(r.kind === 'jackpot' || r.kind === 'skull' ? 4500 : 2800);
+  }
+
+  private doDouble() {
+    this.phase = 'double';
+    this.coin = randInt(2) as 0 | 1;
+    this.room.after(3200, () => {
+      const p = this.room.player(this.activeId)!;
+      const g = this.last!.gain;
+      if (this.coin) {
+        this.cagnotte[p.id] += g;
+        this.room.toast(`🪙 Quitte ou double gagné ! ${p.name} : +${g} de plus`);
+      } else {
+        this.cagnotte[p.id] = Math.max(0, this.cagnotte[p.id] - g);
+        this.room.drinkRaw(p, g);
+        this.room.toast(`🪙 Raté ! ${p.name} perd ses ${g} gorgées et les boit`);
+      }
+      this.room.fx(p, this.coin ? 'win' : 'lose');
+      this.phase = 'doubleResult';
+      this.endTurn(2600);
+    });
+  }
+
+  private endTurn(ms: number) {
+    if (ms <= 0) return this.nextTurn();
+    this.room.after(ms, () => this.nextTurn(), true);
+  }
+
+  private finale() {
+    this.phase = 'final';
+    for (const id of this.order) {
+      const p = this.room.player(id);
+      if (p) p.toGive += this.cagnotte[id];
+    }
+    this.room.distribute(() => this.room.gameDone(), { secret: true, title: 'La Grande Distribution' });
+  }
+
+  onDisconnect(p: Player) {
+    if (this.phase === 'turn' && p.id === this.activeId) this.room.after(1500, () => this.pull());
+  }
+
+  hostView() {
+    const showReels = this.phase !== 'turn';
+    const revealed = this.phase !== 'turn' && this.phase !== 'spin';
+    return {
+      phase: this.phase, order: this.order, turn: this.turn, totalTurns: this.totalTurns, rounds: this.rounds,
+      round: Math.floor(this.turn / Math.max(1, this.order.length)) + 1,
+      active: this.activeId, cagnotte: this.cagnotte,
+      votes: Object.fromEntries(this.votes), voteResults: this.voteResults,
+      reels: showReels ? this.last?.reels : null, tease: showReels ? this.last?.tease : false,
+      spinMs: this.spinMs, spinElapsed: this.phase === 'spin' ? Date.now() - this.spinStartedAt : null,
+      result: revealed && this.last ? { label: this.last.label, kind: this.last.kind, gain: this.last.gain, drink: this.last.drink, stolenFrom: this.last.stolenFrom } : null,
+      doubleOffered: this.doubleOffered, coin: this.phase === 'double' || this.phase === 'doubleResult' ? this.coin : null,
+    };
+  }
+
+  playerView(p: Player) {
+    const v = this.hostView();
+    return {
+      phase: v.phase, active: v.active, isActive: p.id === v.active, round: v.round, rounds: this.rounds,
+      turn: v.turn, totalTurns: v.totalTurns, myCagnotte: this.cagnotte[p.id] ?? 0,
+      myVote: this.votes.get(p.id) ?? null, voteOk: this.voteResults[p.id] ?? null,
+      result: v.result, doubleOffered: v.doubleOffered,
+      coin: this.phase === 'doubleResult' ? this.coin : null,
+      ranking: [...this.order].sort((a, b) => this.cagnotte[b] - this.cagnotte[a]).map((id) => ({ id, c: this.cagnotte[id] })),
+    };
+  }
+}

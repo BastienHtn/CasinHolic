@@ -1,0 +1,13 @@
+# Déploiement Render (Blueprint) : New + → Blueprint → choisir ce dépôt.
+services:
+  - type: web
+    name: casinholic
+    runtime: node
+    plan: free # passer en "starter" pour éviter la mise en veille après 15 min d'inactivité
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

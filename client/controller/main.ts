@@ -1,0 +1,585 @@
+import { io } from 'socket.io-client';
+import { mountLogo } from '../shared/logo.ts';
+import { AVATARS, BETS, GAME_INFO, HORSES, LIMITS, numberColor, payoutLabel, type GameId } from '../../shared/game-data.ts';
+
+const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
+const main = $('#main');
+const esc = (s: string) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+const params = new URLSearchParams(location.search);
+let code = (params.get('room') ?? localStorage.getItem('casinholic-last-room') ?? '').toUpperCase();
+let state: any = null;
+let joined = false;
+let joinError = '';
+let endsAtLocal = 0;
+let screenKey = '';
+let live: (() => void) | null = null;
+
+// état local de l'interface
+const ui = {
+  avatar: localStorage.getItem('casinholic-avatar') ?? AVATARS[Math.floor(Math.random() * AVATARS.length)],
+  name: localStorage.getItem('casinholic-name') ?? '',
+  tab: 'simples',
+  amount: 1,
+  horse: -1,
+  horseAmount: 1,
+  bouchonBet: 1,
+  risingStart: 0,
+  risingRound: -1,
+  pulled: false,
+  courseRound: -1,
+};
+
+const socket = io({ transports: ['websocket', 'polling'] });
+const send = (type: string, data: any = {}) => socket.emit('player:action', { type, data });
+const tokenKey = () => `casinholic-token-${code}`;
+
+function tryJoin(name?: string) {
+  if (!code) return render();
+  const token = localStorage.getItem(tokenKey()) ?? undefined;
+  if (!token && !name) return render();
+  socket.emit('player:join', { code, name, avatar: ui.avatar, token }, (r: any) => {
+    if (!r.ok) {
+      if (token) {
+        localStorage.removeItem(tokenKey());
+        if (name) return tryJoin(name);
+      }
+      joinError = r.error;
+      joined = false;
+      return render();
+    }
+    joined = true;
+    joinError = '';
+    localStorage.setItem(tokenKey(), r.token);
+    localStorage.setItem('casinholic-last-room', r.code);
+    history.replaceState(null, '', `?room=${r.code}`);
+    requestWakeLock();
+  });
+}
+
+socket.on('connect', () => tryJoin());
+socket.on('state', (s: any) => {
+  state = s;
+  endsAtLocal = s.endsAt ? Date.now() + (s.endsAt - s.now) : 0;
+  render();
+});
+socket.on('kicked', () => {
+  localStorage.removeItem(tokenKey());
+  joined = false;
+  state = null;
+  joinError = 'Tu as été retiré de la table.';
+  render();
+});
+socket.on('fx', (f: any) => {
+  const vib = (p: number | number[]) => navigator.vibrate?.(p);
+  const flash = (cls: string) => {
+    const el = $('#flash');
+    el.className = '';
+    void el.offsetWidth;
+    el.className = cls;
+  };
+  if (f.kind === 'win') (vib([60, 40, 60, 40, 120]), flash('win'));
+  if (f.kind === 'lose') (vib([400]), flash('lose'));
+  if (f.kind === 'pop') (vib([700]), flash('pop'));
+  if (f.kind === 'buzz') vib(f.pattern ?? [80]);
+});
+
+// ------------------------------------------------------------ wake lock
+let wakeLock: any = null;
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !wakeLock) {
+      wakeLock = await (navigator as any).wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => (wakeLock = null));
+    }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    requestWakeLock();
+    if (!socket.connected) socket.connect();
+  }
+});
+
+// ------------------------------------------------------------ rendu
+interface Screen { key: string; html: () => string; bind?: () => void; live?: () => void }
+
+function render() {
+  const sc = pickScreen();
+  if (sc.key !== screenKey) {
+    screenKey = sc.key;
+    main.innerHTML = sc.html();
+    sc.bind?.();
+  }
+  live = sc.live ?? null;
+  renderBar();
+}
+
+function renderBar() {
+  const bar = $('#bar');
+  const db = $('#drinkbar');
+  if (!state || !joined) {
+    bar.classList.add('hidden');
+    db.classList.add('hidden');
+    return;
+  }
+  const me = state.me;
+  document.documentElement.style.setProperty('--c', me.color);
+  bar.classList.remove('hidden');
+  const t = state.table;
+  bar.innerHTML = `<span class="av">${me.avatar}</span><div><div class="nm">${esc(me.name)}</div><div class="sub">${t && state.mode !== 'lobby' ? `${t.icon} ${t.name}` : 'Salon ' + state.code}</div></div>
+    <div class="right">${me.shield ? `<span class="pill">🛡️${me.shield}</span>` : ''}${me.immune ? '<span class="pill">👑</span>' : ''}<span class="pill timer hidden" id="tmr"></span></div>`;
+  const drink = me.toDrink || me.culSecToDrink;
+  db.classList.toggle('hidden', !drink);
+  if (drink) {
+    const parts = [me.toDrink ? `${me.toDrink} gorgée${me.toDrink > 1 ? 's' : ''}` : '', me.culSecToDrink ? `${me.culSecToDrink} CUL SEC` : ''].filter(Boolean).join(' + ');
+    db.innerHTML = `<button data-act="drank">🍺 Bois ${parts} — C'est bu ✅</button>`;
+  }
+  tickTimer();
+}
+
+function tickTimer() {
+  const el = document.getElementById('tmr');
+  if (!el) return;
+  const show = endsAtLocal && state && ['game', 'distribution'].includes(state.mode) && !['spin', 'race', 'rising', 'double'].includes(state.game?.phase);
+  el.classList.toggle('hidden', !show);
+  if (!show) return;
+  const left = Math.max(0, Math.ceil((endsAtLocal - Date.now()) / 1000));
+  el.textContent = `${left}s`;
+  el.classList.toggle('urgent', left <= 5);
+}
+setInterval(tickTimer, 250);
+(function loop() {
+  live?.();
+  requestAnimationFrame(loop);
+})();
+
+function pickScreen(): Screen {
+  if (!joined || !state) return joinScreen();
+  const s = state;
+  switch (s.mode) {
+    case 'lobby':
+      return {
+        key: 'lobby' + s.players.map((p: any) => p.id).join(),
+        html: () => `<div class="center"><div class="big-emoji">${s.me.avatar}</div><div class="title">Tu es à la table !</div>
+          <p class="muted">La soirée commence quand l’hôte appuie sur « Lancer ». Regarde la télé 📺</p>
+          <div class="plist">${s.players.map((p: any) => `<span style="color:${p.color}">${p.avatar} ${esc(p.name)}</span>`).join('')}</div>
+          <button class="btn" data-act="leave" style="margin-top:40px;font-size:14px;opacity:.6">Changer de pseudo</button></div>`,
+      };
+    case 'intro':
+      return {
+        key: 'intro' + s.table.index,
+        html: () => `<div class="center" style="margin-top:40px"><div class="muted">TABLE ${s.table.index + 1} / ${s.table.total}</div><div class="big-emoji">${s.table.icon}</div><div class="title">${s.table.name}</div><p>${s.table.tagline}</p>${s.table.happyHour ? '<div class="title" style="color:var(--pink)">🍹 HAPPY HOUR ×2</div>' : ''}</div>`,
+      };
+    case 'game':
+      return gameScreen();
+    case 'distribution':
+      return distScreen();
+    case 'tableEnd':
+      return {
+        key: 'tableEnd' + s.table.index + JSON.stringify(s.me.stats),
+        html: () => `<div class="center"><div class="title" style="margin:20px 0">Fin de la table</div></div>${statsGrid()}<p class="center muted">Regarde le classement sur la télé 📺</p>`,
+      };
+    case 'event':
+      return {
+        key: 'event' + s.event.id,
+        html: () => {
+          const t = s.event.target ? s.players.find((p: any) => p.id === s.event.target) : null;
+          return `<div class="center" style="margin-top:40px"><div class="big-emoji">${s.event.icon}</div><div class="title" style="color:var(--pink)">${s.event.title}</div><p style="font-size:18px">${s.event.text}</p>${t ? `<div class="title" style="color:${t.color}">${t.avatar} ${esc(t.name)}${t.id === s.me.id ? ' (toi !)' : ''}</div>` : ''}</div>`;
+        },
+      };
+    case 'final':
+      return {
+        key: 'final',
+        html: () => {
+          const mine = s.final.titles.filter((t: any) => t.id === s.me.id);
+          return `<div class="center"><div class="title" style="margin:16px 0">🏆 Fin de soirée</div>
+            ${mine.map((t: any) => `<div class="card"><div style="font-size:50px">${t.icon}</div><div class="title" style="font-size:22px">${t.title}</div><div class="muted">${t.value} ${t.desc}</div></div>`).join('') || '<p class="muted">Aucun titre cette fois… la prochaine sera la bonne !</p>'}
+            </div>${statsGrid()}<p class="center muted">Merci d’avoir joué. Buvez un grand verre d’eau 💧</p>`;
+        },
+      };
+  }
+  return { key: 'empty', html: () => '' };
+}
+
+function statsGrid() {
+  const st = state.me.stats;
+  return `<div class="stat-grid"><div><b>${st.drunk}</b>gorgées bues</div><div><b>${st.given}</b>gorgées données</div><div><b>${st.staked}</b>gorgées misées</div><div><b>${st.culsecReceived}</b>culs secs reçus</div></div>`;
+}
+
+function joinScreen(): Screen {
+  return {
+    key: 'join' + joinError + code,
+    html: () => `<div class="join"><div class="join-logo" id="join-logo"></div><p class="center muted">Le casino où on mise des gorgées 🍺</p>
+      <input class="field code" id="code" maxlength="4" placeholder="CODE" value="${esc(code)}" autocomplete="off" />
+      <input class="field" id="name" maxlength="14" placeholder="Ton pseudo" value="${esc(ui.name)}" autocomplete="off" />
+      <div class="avatars">${AVATARS.map((a) => `<button data-av="${a}" class="${a === ui.avatar ? 'on' : ''}">${a}</button>`).join('')}</div>
+      <button class="btn gold" id="go" style="margin-top:18px">Rejoindre la table</button>
+      <div class="error">${esc(joinError)}</div></div>`,
+    bind: () => {
+      mountLogo($('#join-logo'), { layout: 'col' });
+      document.querySelectorAll('[data-av]').forEach((b) =>
+        b.addEventListener('click', () => {
+          ui.avatar = (b as HTMLElement).dataset.av!;
+          document.querySelectorAll('[data-av]').forEach((x) => x.classList.toggle('on', x === b));
+        }),
+      );
+      $('#go').onclick = () => {
+        code = ($('#code') as HTMLInputElement).value.trim().toUpperCase();
+        ui.name = ($('#name') as HTMLInputElement).value.trim();
+        localStorage.setItem('casinholic-name', ui.name);
+        localStorage.setItem('casinholic-avatar', ui.avatar);
+        joinError = '';
+        if (!ui.name) {
+          joinError = 'Il te faut un pseudo !';
+          screenKey = '';
+          return render();
+        }
+        tryJoin(ui.name);
+      };
+    },
+  };
+}
+
+// ------------------------------------------------------------ jeux
+function gameScreen(): Screen {
+  const g = state.game;
+  const id = g.id as GameId;
+  if (id === 'roulette') return rouletteScreen(g);
+  if (id === 'slots') return slotsScreen(g);
+  if (id === 'bouchon') return bouchonScreen(g);
+  return courseScreen(g);
+}
+
+const header = (g: any, label: string) => `<div class="center muted" style="font-weight:600">${GAME_INFO[g.id as GameId].icon} ${label}</div>`;
+
+function amountPicker(current: number, max: number, act: string) {
+  return `<div class="amounts">${Array.from({ length: max }, (_, i) => i + 1).map((n) => `<button data-act="${act}" data-n="${n}" class="${n === current ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+}
+
+function rouletteScreen(g: any): Screen {
+  const mine = (key: string) => g.bets.find((b: any) => b.key === key)?.amount;
+  const btn = (key: string, cls = '') => {
+    const info = BETS[key];
+    const m = mine(key);
+    return `<button class="betbtn ${cls}" data-act="bet:add" data-key="${key}" ${g.locked ? 'disabled' : ''}>${esc(info.short)}<small>${payoutLabel(info.payout)}</small>${m ? `<span class="mine">${m}</span>` : ''}</button>`;
+  };
+  if (g.phase === 'bet') {
+    let grid = '';
+    if (ui.tab === 'simples') grid = `<div class="betgrid">${btn('rouge', 'rouge')}${btn('noir', 'noir')}${btn('pair')}${btn('impair')}${btn('manque')}${btn('passe')}</div>`;
+    if (ui.tab === 'douz') grid = `<div class="muted" style="margin-top:8px">Douzaines</div><div class="betgrid three">${btn('d1')}${btn('d2')}${btn('d3')}</div><div class="muted" style="margin-top:8px">Colonnes</div><div class="betgrid three">${btn('c1')}${btn('c2')}${btn('c3')}</div>`;
+    if (ui.tab === 'six') grid = `<div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((s) => btn('s' + s)).join('')}</div>`;
+    if (ui.tab === 'plein')
+      grid = `<p class="muted center" style="margin:8px 0 0">Plein = CUL SEC à imposer + immunité 👑</p><div class="betgrid nums">${Array.from({ length: 37 }, (_, n) => {
+        const m = mine('n' + n);
+        return `<button class="betbtn ${numberColor(n)}" data-act="bet:add" data-key="n${n}" ${g.locked ? 'disabled' : ''}>${n}${m ? `<span class="mine">${m}</span>` : ''}</button>`;
+      }).join('')}</div>`;
+    const tabs = [['simples', 'Chances ×1'], ['douz', 'Douz./Col. ×2'], ['six', 'Sixains ×4'], ['plein', 'Plein 🥃']]
+      .map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${l}</button>`)
+      .join('');
+    const bets = [...g.prison.map((b: any) => `<span class="prison">🔒 ${b.amount} · ${esc(BETS[b.key].short)}</span>`), ...g.bets.map((b: any) => `<span>${b.amount} · ${esc(BETS[b.key].short)}${g.locked ? '' : `<button data-act="bet:remove" data-key="${b.key}">✕</button>`}</span>`)].join('');
+    return {
+      key: 'r-bet' + JSON.stringify([g.spin, g.bets, g.locked, ui.tab, ui.amount, g.prison]),
+      html: () => `${header(g, `Tour ${g.spin}/${g.rounds} — Faites vos jeux`)}
+        ${g.locked ? '' : `<div class="center muted" style="margin-top:8px">Mise par pari (gorgées)</div>${amountPicker(Math.min(ui.amount, LIMITS.rouletteBet), LIMITS.rouletteBet, 'amount')}<div class="tabs">${tabs}</div>${grid}`}
+        <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>Mes mises</b><span class="muted">${g.total} / ${g.maxStake}</span></div><div class="mybets">${bets || '<span style="background:none;color:var(--muted)">Aucune mise</span>'}</div></div>
+        ${g.locked ? '<div class="verdict">✔ C’est joué ! Regarde la télé</div>' : `<button class="btn gold" data-act="bet:lock" ${g.total || g.prison.length ? '' : 'disabled'}>Valider mes mises</button>`}`,
+    };
+  }
+  if (g.phase === 'spin')
+    return {
+      key: 'r-spin' + g.spin,
+      html: () => `${header(g, `Tour ${g.spin}/${g.rounds}`)}<div class="center" style="margin-top:40px"><div class="wait-anim">🎡</div><div class="title">Rien ne va plus…</div><p class="muted">Les yeux sur la télé !</p>
+        <div class="mybets" style="justify-content:center">${g.bets.map((b: any) => `<span>${b.amount} · ${esc(BETS[b.key].short)}</span>`).join('')}</div></div>`,
+    };
+  const o = g.outcome;
+  return {
+    key: 'r-res' + g.spin,
+    html: () => {
+      let verdict = '<div class="verdict muted">Tu n’avais pas misé</div>';
+      if (o) {
+        const parts = [];
+        if (o.culsec) parts.push('<div class="verdict w">👑 PLEIN ! Cul sec à imposer</div>');
+        if (o.give) parts.push(`<div class="verdict w">Tu distribues ${o.give} 🍺</div>`);
+        if (o.drink) parts.push(`<div class="verdict l">Tu bois ${o.drink} 🍺</div>`);
+        if (o.details.some((d: any) => d.status === 'prison')) parts.push('<div class="verdict">🔒 Tes chances simples vont en prison</div>');
+        if (o.details.some((d: any) => d.status === 'refund')) parts.push('<div class="verdict">🔓 Libéré de prison !</div>');
+        verdict = parts.join('') || '<div class="verdict">Rien de spécial</div>';
+      }
+      return `${header(g, `Tour ${g.spin}/${g.rounds}`)}<div class="result-num ${g.color}">${g.result}</div>${verdict}`;
+    },
+  };
+}
+
+function slotsScreen(g: any): Screen {
+  const active = state.players.find((p: any) => p.id === g.active);
+  const top = `${header(g, `Tour ${Math.min(g.round, g.rounds)}/${g.rounds}`)}<div class="card center">Ma cagnotte : <b class="title" style="font-size:26px">${g.myCagnotte}</b> 🍺</div>`;
+  if (g.phase === 'turn' && g.isActive) {
+    return {
+      key: 'sl-lever' + g.turn,
+      html: () => `${top}<div class="lever-hint">⬇ TIRE LE LEVIER ⬇</div><div class="lever-zone" id="lever"><div class="lever-knob" id="knob">TIRE</div></div>`,
+      bind: () => bindLever(),
+    };
+  }
+  if (g.phase === 'turn')
+    return {
+      key: 'sl-vote' + g.turn + g.myVote,
+      html: () => `${top}<div class="center"><div class="big-emoji">${active?.avatar}</div><div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>va tirer le levier… Tu paries quoi ?</p></div>
+        <div class="row2"><button class="btn ${g.myVote === 'win' ? 'green' : ''}" data-act="vote" data-v="win">👍 Il gagne</button><button class="btn ${g.myVote === 'lose' ? 'pink' : ''}" data-act="vote" data-v="lose">👎 Il perd</button></div>
+        <p class="center muted">Mauvais pari = 1 gorgée</p>`,
+    };
+  if (g.phase === 'spin')
+    return { key: 'sl-spin' + g.turn, html: () => `${top}<div class="center" style="margin-top:30px"><div class="wait-anim">🎰</div><div class="title">Ça tourne…</div></div>` };
+  if (g.phase === 'result' && g.isActive && g.doubleOffered)
+    return {
+      key: 'sl-double' + g.turn,
+      html: () => `${top}<div class="verdict w">${esc(g.result.label)}</div><p class="center">Tu encaisses ou tu tentes le <b>quitte ou double</b> ?<br><span class="muted">Perdu = tu bois ton gain</span></p>
+        <button class="btn green" data-act="double" data-c="0">💰 J’encaisse +${g.result.gain}</button><button class="btn gold" data-act="double" data-c="1">🪙 Quitte ou double</button>`,
+    };
+  const vote = g.voteOk === null ? '' : g.voteOk ? '<div class="verdict w">Bien vu ! 👍</div>' : '<div class="verdict l">Raté ! +1 gorgée</div>';
+  const coin = g.coin === null ? '' : g.coin ? '<div class="verdict w">🪙 DOUBLÉ !</div>' : '<div class="verdict l">🪙 PERDU…</div>';
+  return {
+    key: 'sl-res' + g.turn + g.phase + g.voteOk + g.coin,
+    html: () => `${top}<div class="verdict">${esc(g.result?.label ?? '')}</div>${vote}${coin}
+      <div class="card">${g.ranking.map((r: any, i: number) => {
+        const p = state.players.find((x: any) => x.id === r.id);
+        return `<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${i + 1}. ${p?.avatar} ${esc(p?.name ?? '')}</span><b>${r.c} 🍺</b></div>`;
+      }).join('')}</div>`,
+  };
+}
+
+function bindLever() {
+  const zone = $('#lever');
+  const knob = $('#knob');
+  const maxY = zone.clientHeight - knob.clientHeight - 32;
+  let startY = 0;
+  let dragging = false;
+  let y = 0;
+  ui.pulled = false;
+  const set = (v: number) => {
+    y = Math.max(0, Math.min(maxY, v));
+    knob.style.transform = `translateY(${y}px)`;
+  };
+  knob.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    startY = e.clientY - y;
+    knob.setPointerCapture(e.pointerId);
+    knob.style.transition = 'none';
+  });
+  knob.addEventListener('pointermove', (e) => {
+    if (!dragging || ui.pulled) return;
+    set(e.clientY - startY);
+    if (y > maxY * 0.85) {
+      ui.pulled = true;
+      dragging = false;
+      navigator.vibrate?.([40, 30, 120]);
+      send('slots:pull');
+      knob.style.transition = 'transform .5s cubic-bezier(.3,1.8,.5,1)';
+      setTimeout(() => set(0), 120);
+    }
+  });
+  const up = () => {
+    dragging = false;
+    if (!ui.pulled) {
+      knob.style.transition = 'transform .3s';
+      set(0);
+    }
+  };
+  knob.addEventListener('pointerup', up);
+  knob.addEventListener('pointercancel', up);
+}
+
+function bouchonScreen(g: any): Screen {
+  if (g.phase === 'bet')
+    return {
+      key: 'b-bet' + g.round + g.bet + g.locked,
+      html: () => `${header(g, `Bouteille ${g.round}/${g.rounds}`)}<div class="center" style="margin-top:20px"><div class="big-emoji">🍾</div><div class="title">Ta mise</div><p class="muted">Gain = mise × multiplicateur au moment où tu lâches</p></div>
+        ${g.locked ? `<div class="verdict">✔ ${g.bet} gorgée${g.bet > 1 ? 's' : ''} misée${g.bet > 1 ? 's' : ''}</div><p class="center muted">Prépare ton pouce…</p>` : `${amountPicker(g.bet, LIMITS.bouchonBet, 'bouchon-amount')}<button class="btn gold" data-act="bouchon:lock">Valider</button>`}`,
+    };
+  if (g.phase === 'ready' || g.phase === 'rising') {
+    if (g.phase === 'rising' && ui.risingRound !== g.round) {
+      ui.risingRound = g.round;
+      ui.risingStart = performance.now() - (g.risingElapsed ?? 0);
+    }
+    const stateCls = g.cashed ? 'cashed' : g.phase === 'rising' && !g.participant ? 'dead' : '';
+    return {
+      key: 'b-hold' + g.round + (g.cashed ?? '') + (g.phase === 'rising' && !g.participant ? 'x' : ''),
+      html: () => `${header(g, `Bouteille ${g.round}/${g.rounds} · mise ${g.bet}`)}
+        <div class="hold ${stateCls}" id="hold"><div id="hold-txt">${g.cashed ? `💰<span class="m">×${g.cashed.toFixed(2)}</span>ENCAISSÉ` : g.phase === 'rising' && !g.participant ? 'Trop tard<br>pas de pouce 👎' : 'POSE TON<br>POUCE ICI<br>👍'}</div></div>
+        <p class="center" id="hold-hint">${g.cashed ? 'Bien joué, regarde la télé !' : g.phase === 'ready' ? 'Garde le doigt appuyé, ça va partir !' : 'Lâche pour encaisser !'}</p>`,
+      bind: () => bindHold(),
+      live: () => {
+        const st = state.game;
+        if (!st || st.id !== 'bouchon' || st.phase !== 'rising' || st.cashed || !st.participant) return;
+        const m = Math.floor(Math.exp(st.k * ((performance.now() - ui.risingStart) / 1000)) * 100) / 100;
+        const t = document.getElementById('hold-txt');
+        if (t) t.innerHTML = `<span class="m">×${m.toFixed(2)}</span>Lâche = tu donnes ${Math.round(st.bet * m)}`;
+        const hint = document.getElementById('hold-hint');
+        if (hint) hint.textContent = st.holding || document.getElementById('hold')?.classList.contains('pressed') ? 'LÂCHE POUR ENCAISSER !' : 'Lâche pour encaisser !';
+      },
+    };
+  }
+  const o = g.outcome;
+  return {
+    key: 'b-crash' + g.round,
+    html: () => `${header(g, `Bouteille ${g.round}/${g.rounds}`)}<div class="center" style="margin-top:20px"><div class="big-emoji">💥</div><div class="title">POP ! ×${g.crashAt?.toFixed(2)}</div></div>
+      ${o ? (o.give ? `<div class="verdict w">Tu distribues ${o.give} 🍺${o.bonus ? '<br>😎 Trompe-la-mort !' : ''}</div>` : `<div class="verdict l">Tu bois ${o.drink} 🍺</div>`) : ''}`,
+  };
+}
+
+function bindHold() {
+  const el = document.getElementById('hold');
+  if (!el) return;
+  const g = state.game;
+  if (g.cashed) return;
+  if (state.game.holding) el.classList.add('pressed');
+  const down = (e: PointerEvent) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('pressed');
+    navigator.vibrate?.(30);
+    send('bouchon:press');
+  };
+  const up = () => {
+    if (!el.classList.contains('pressed')) return;
+    el.classList.remove('pressed');
+    send('bouchon:release');
+  };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+function courseScreen(g: any): Screen {
+  if (ui.courseRound !== g.round) {
+    ui.courseRound = g.round;
+    ui.horse = -1;
+  }
+  if (g.phase === 'bet') {
+    const selected = g.bet ? g.bet.horse : ui.horse;
+    const amt = g.bet ? g.bet.amount : ui.horseAmount;
+    return {
+      key: 'c-bet' + JSON.stringify([g.round, g.bet, g.locked, ui.horse, ui.horseAmount]),
+      html: () => `${header(g, `Course ${g.round}/${g.rounds} — Choisis ton cheval`)}
+        ${HORSES.map((h, i) => `<button class="horse ${selected === i ? 'on' : ''}" style="--hc:${h.color}" data-act="horse" data-h="${i}" ${g.locked ? 'disabled' : ''}>
+          <span class="num">${i + 1}</span><span class="nm">${h.name}</span><span class="odd ${g.odds[i] === 'culsec' ? 'cs' : ''}">${payoutLabel(g.odds[i])}</span></button>`).join('')}
+        ${g.locked ? `<div class="verdict">✔ ${amt} gorgée${amt > 1 ? 's' : ''} sur ${HORSES[g.bet.horse].name}</div>` : `<div class="center muted" style="margin-top:12px">Mise</div>${amountPicker(amt, LIMITS.courseBet, 'horse-amount')}<button class="btn gold" data-act="course:lock" ${selected < 0 ? 'disabled' : ''}>Valider mon pari</button>`}`,
+    };
+  }
+  if (g.phase === 'race')
+    return {
+      key: 'c-race' + g.round,
+      html: () => `${header(g, `Course ${g.round}/${g.rounds}`)}<div class="center" style="margin-top:40px"><div class="big-emoji">🏇</div><div class="title">C’est parti !</div>
+        ${g.bet ? `<p>Ton cheval : <b style="color:${HORSES[g.bet.horse].color}">${HORSES[g.bet.horse].name}</b></p><p class="muted">Encourage-le, crie, regarde la télé !</p>` : ''}</div>`,
+    };
+  const o = g.outcome;
+  return {
+    key: 'c-res' + g.round,
+    html: () => `${header(g, `Course ${g.round}/${g.rounds}`)}<div class="center" style="margin-top:20px"><div class="big-emoji">🏁</div>
+      ${g.podium.map((h: number, i: number) => `<div style="font-size:${i ? 18 : 24}px;margin:4px 0">${['🥇', '🥈', '🥉'][i]} <b style="color:${HORSES[h].color}">${HORSES[h].name}</b></div>`).join('')}</div>
+      ${o ? (o.culsec ? '<div class="verdict w">🥃 CUL SEC à imposer !</div>' : o.give ? `<div class="verdict w">Tu distribues ${o.give} 🍺</div>` : `<div class="verdict l">Tu bois ${o.drink} 🍺</div>`) : ''}`,
+  };
+}
+
+// ------------------------------------------------------------ distribution
+function distScreen(): Screen {
+  const d = state.dist;
+  const me = d.me;
+  if (d.phase !== 'choose' || !me || me.done) {
+    return {
+      key: 'd-wait' + d.phase + d.revealIndex + (me?.done ?? ''),
+      html: () => `<div class="center" style="margin-top:40px"><div class="big-emoji">${d.phase === 'choose' ? (me?.done ? '✅' : '😬') : '📺'}</div><div class="title">${esc(d.title)}</div>
+        <p>${d.phase === 'choose' ? (me?.done ? 'C’est envoyé ! On attend les autres…' : 'Les gagnants choisissent leurs victimes…') : 'Regarde la télé !'}</p></div>`,
+    };
+  }
+  const targets = me.targets.map((t: any) => ({ ...t, p: state.players.find((x: any) => x.id === t.id) }));
+  return {
+    key: 'd-choose' + JSON.stringify(me),
+    html: () => `<div class="center"><div class="title" style="font-size:24px">${esc(d.title)}</div>
+      <p class="muted">${d.secret ? 'En secret ! Max la moitié de ta cagnotte par personne.' : 'Choisis qui boit tes gorgées.'}</p></div>
+      ${me.sips ? `<div class="remaining">Reste ${me.remaining} / ${me.sips} 🍺</div>` : ''}
+      ${targets.map((t: any) => {
+        const v = me.alloc[t.id] ?? 0;
+        const cs = me.culsecAlloc[t.id] ?? 0;
+        return `<div class="target" style="--tc:${t.p?.color}"><span class="av">${t.p?.avatar}</span><span class="nm">${esc(t.p?.name ?? '')}${cs ? `<small>🥃 ×${cs}</small>` : ''}</span>
+          ${me.culsec ? `<button class="cs-btn" data-act="dist-cs" data-t="${t.id}" ${me.remainingCulsec <= 0 ? 'disabled style="opacity:.3"' : ''}>🥃+</button>` : ''}
+          ${me.sips ? `<div class="stepper"><button data-act="dist" data-t="${t.id}" data-d="-1" ${v <= 0 ? 'disabled' : ''}>−</button><span class="v">${v}</span><button class="plus" data-act="dist" data-t="${t.id}" data-d="1" ${me.remaining <= 0 || v >= t.max ? 'disabled' : ''}>+</button></div>` : ''}</div>`;
+      }).join('')}
+      ${me.culsec ? `<div class="remaining" style="margin-top:12px">Culs secs à imposer : ${me.remainingCulsec} 🥃</div>` : ''}
+      <div class="row2" style="margin-top:14px"><button class="btn" data-act="dist:random">🎲 Au hasard</button><button class="btn gold" data-act="dist:done">Envoyer</button></div>
+      <p class="center muted" style="font-size:13px">Ce qui reste est distribué au hasard à la fin du temps.</p>`,
+  };
+}
+
+// ------------------------------------------------------------ clics (délégation)
+document.addEventListener('click', (e) => {
+  const el = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
+  if (!el || (el as HTMLButtonElement).disabled) return;
+  const a = el.dataset.act!;
+  const rerender = () => {
+    screenKey = '';
+    render();
+  };
+  switch (a) {
+    case 'drank':
+      send('drank');
+      navigator.vibrate?.(50);
+      break;
+    case 'leave':
+      localStorage.removeItem(tokenKey());
+      joined = false;
+      rerender();
+      break;
+    case 'amount':
+      ui.amount = Number(el.dataset.n);
+      rerender();
+      break;
+    case 'tab':
+      ui.tab = el.dataset.tab!;
+      rerender();
+      break;
+    case 'bet:add':
+      send('bet:add', { key: el.dataset.key, amount: Math.min(ui.amount, LIMITS.rouletteBet) });
+      navigator.vibrate?.(20);
+      break;
+    case 'bet:remove':
+      send('bet:remove', { key: el.dataset.key });
+      break;
+    case 'bet:lock':
+    case 'bouchon:lock':
+    case 'dist:random':
+    case 'dist:done':
+      send(a);
+      break;
+    case 'vote':
+      send('slots:vote', { vote: el.dataset.v });
+      break;
+    case 'double':
+      send('slots:double', { choice: el.dataset.c === '1' });
+      break;
+    case 'bouchon-amount':
+      send('bouchon:bet', { amount: Number(el.dataset.n) });
+      break;
+    case 'horse':
+      ui.horse = Number(el.dataset.h);
+      send('course:bet', { horse: ui.horse, amount: ui.horseAmount });
+      break;
+    case 'horse-amount':
+      ui.horseAmount = Number(el.dataset.n);
+      if (ui.horse >= 0) send('course:bet', { horse: ui.horse, amount: ui.horseAmount });
+      else rerender();
+      break;
+    case 'course:lock':
+      send('course:lock');
+      break;
+    case 'dist':
+      send('dist:add', { target: el.dataset.t, delta: Number(el.dataset.d) });
+      break;
+    case 'dist-cs':
+      send('dist:add', { target: el.dataset.t, delta: 1, culsec: true });
+      break;
+  }
+});
+
+render();

@@ -1,0 +1,34 @@
+{
+  "name": "casinholic",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n server,vite -c magenta,cyan \"tsx watch server/index.ts --port 3001\" \"vite --host\"",
+    "build": "vite build",
+    "start": "tsx server/index.ts",
+    "bots": "tsx scripts/simulate.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "gsap": "^3.15.1",
+    "pixi.js": "^8.23.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "concurrently": "^10.0.7",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "description": "Casinholic – party game casino à boire (écran TV + téléphones)",
+  "engines": {
+    "node": ">=20.11"
+  }
+}

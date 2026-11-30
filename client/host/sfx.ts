@@ -1,0 +1,165 @@
+// Sons synthétisés en WebAudio : aucun fichier audio à charger.
+
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let muted = false;
+
+export function unlockAudio() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    master = ctx.createGain();
+    master.gain.value = 0.6;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+export function toggleMute() {
+  muted = !muted;
+  if (master) master.gain.value = muted ? 0 : 0.6;
+  return muted;
+}
+
+function ready() {
+  return ctx && master && ctx.state === 'running' && !muted ? ctx : null;
+}
+
+function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; delay?: number; slideTo?: number; attack?: number } = {}) {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + (opts.delay ?? 0);
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = opts.type ?? 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  if (opts.slideTo) o.frequency.exponentialRampToValueAtTime(opts.slideTo, t + dur);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(opts.vol ?? 0.3, t + (opts.attack ?? 0.005));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master!);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+let noiseBuf: AudioBuffer | null = null;
+function noise(dur: number, opts: { vol?: number; freq?: number; q?: number; type?: BiquadFilterType; delay?: number; slideTo?: number } = {}) {
+  const c = ready();
+  if (!c) return;
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = c.currentTime + (opts.delay ?? 0);
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = c.createBiquadFilter();
+  f.type = opts.type ?? 'bandpass';
+  f.frequency.setValueAtTime(opts.freq ?? 2000, t);
+  if (opts.slideTo) f.frequency.exponentialRampToValueAtTime(opts.slideTo, t + dur);
+  f.Q.value = opts.q ?? 1;
+  const g = c.createGain();
+  g.gain.setValueAtTime(opts.vol ?? 0.3, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master!);
+  src.start(t);
+  src.stop(t + dur + 0.05);
+}
+
+let lastTick = 0;
+export const sfx = {
+  tick(vol = 0.25) {
+    const now = performance.now();
+    if (now - lastTick < 35) return;
+    lastTick = now;
+    noise(0.03, { freq: 3500, q: 4, vol });
+    tone(1800, 0.02, { type: 'square', vol: vol * 0.15 });
+  },
+  chip() {
+    noise(0.05, { freq: 5000, q: 2, vol: 0.35 });
+    tone(2400, 0.06, { type: 'triangle', vol: 0.12, delay: 0.02 });
+  },
+  thunk() {
+    tone(140, 0.18, { type: 'sine', vol: 0.5, slideTo: 60 });
+    noise(0.08, { freq: 800, vol: 0.2 });
+  },
+  beep(high = false) {
+    tone(high ? 1320 : 660, high ? 0.5 : 0.18, { type: 'square', vol: 0.18 });
+  },
+  win() {
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, { type: 'triangle', vol: 0.25, delay: i * 0.08 }));
+  },
+  bigWin() {
+    const notes = [523, 659, 784, 1047, 784, 1047, 1319, 1568];
+    notes.forEach((f, i) => tone(f, 0.3, { type: 'square', vol: 0.13, delay: i * 0.11 }));
+    notes.forEach((f, i) => tone(f / 2, 0.3, { type: 'triangle', vol: 0.2, delay: i * 0.11 }));
+    for (let i = 0; i < 14; i++) tone(2000 + Math.random() * 2000, 0.08, { type: 'sine', vol: 0.08, delay: 0.9 + i * 0.06 });
+  },
+  lose() {
+    [392, 370, 349, 294].forEach((f, i) => tone(f, i === 3 ? 0.7 : 0.28, { type: 'sawtooth', vol: 0.12, delay: i * 0.28, slideTo: i === 3 ? 220 : undefined }));
+  },
+  pop() {
+    noise(0.35, { freq: 1200, q: 0.5, vol: 0.9, type: 'lowpass', slideTo: 300 });
+    tone(180, 0.25, { vol: 0.8, slideTo: 40 });
+    noise(1.6, { freq: 6000, q: 0.3, vol: 0.25, type: 'highpass', delay: 0.05 });
+  },
+  whoosh() {
+    noise(0.5, { freq: 400, q: 1, vol: 0.3, slideTo: 3000 });
+  },
+  heartbeat() {
+    tone(70, 0.15, { vol: 0.7, slideTo: 45 });
+    tone(65, 0.15, { vol: 0.5, slideTo: 40, delay: 0.22 });
+  },
+  shutter() {
+    noise(0.06, { freq: 3000, vol: 0.5 });
+    noise(0.1, { freq: 1500, vol: 0.4, delay: 0.08 });
+  },
+  gallop(vol = 0.12) {
+    noise(0.06, { freq: 300, q: 1, vol, type: 'lowpass' });
+  },
+  coin() {
+    tone(1568, 0.12, { type: 'square', vol: 0.1 });
+    tone(2093, 0.4, { type: 'square', vol: 0.1, delay: 0.08 });
+  },
+  fanfare() {
+    const seq = [392, 523, 659, 784, 659, 784];
+    seq.forEach((f, i) => tone(f, i === seq.length - 1 ? 0.8 : 0.18, { type: 'sawtooth', vol: 0.1, delay: i * 0.15 }));
+  },
+  /** Grésillement continu (champagne sous pression). Renvoie un contrôleur. */
+  fizz() {
+    const c = ready();
+    if (!c) return { set: (_: number) => {}, stop: () => {} };
+    if (!noiseBuf) noise(0.01, { vol: 0.0001 });
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 2;
+    f.frequency.value = 800;
+    const g = c.createGain();
+    g.gain.value = 0.05;
+    const o = c.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = 80;
+    const og = c.createGain();
+    og.gain.value = 0.03;
+    src.connect(f).connect(g).connect(master!);
+    o.connect(og).connect(master!);
+    src.start();
+    o.start();
+    return {
+      set(m: number) {
+        f.frequency.value = 600 + m * 500;
+        g.gain.value = Math.min(0.25, 0.05 + m * 0.03);
+        o.frequency.value = 60 + m * 35;
+        og.gain.value = Math.min(0.07, 0.02 + m * 0.008);
+      },
+      stop() {
+        try {
+          src.stop();
+          o.stop();
+        } catch {}
+      },
+    };
+  },
+};
