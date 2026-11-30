@@ -5,11 +5,20 @@ import { io } from 'socket.io-client';
 import { GAME_INFO, INTENSITIES, LIMITS, type GameId } from '../../shared/game-data.ts';
 import { sfx, toggleMute, unlockAudio } from './sfx.ts';
 import { mountLogo } from '../shared/logo.ts';
+import { avatarHtml } from '../../shared/avatars.ts';
+import { rulesFor } from '../shared/rules.ts';
 import { H, W, esc, type Scene } from './scenes/base.ts';
 import { RouletteScene } from './scenes/roulette.ts';
 import { SlotsScene } from './scenes/slots.ts';
 import { BouchonScene } from './scenes/bouchon.ts';
 import { CourseScene } from './scenes/course.ts';
+import { BlackjackScene } from './scenes/blackjack.ts';
+import { Blackjack3DScene } from './three/blackjack3d.ts';
+import { Stage3D, webglAvailable } from './three/stage3d.ts';
+import { Roulette3DScene } from './three/roulette3d.ts';
+import { Slots3DScene } from './three/slots3d.ts';
+import { Bouchon3DScene } from './three/bouchon3d.ts';
+import { Course3DScene } from './three/course3d.ts';
 
 // Temps réel strict : pas de « lissage » qui ralentit les animations quand l'onglet rame.
 gsap.ticker.lagSmoothing(0);
@@ -26,6 +35,12 @@ let sceneGame: GameId | null = null;
 let overlayKey = '';
 const players = new Map<string, any>();
 
+// Rendu 3D (Three.js, low-poly) par défaut ; la 2D (Pixi) reste disponible en secours.
+type RenderMode = '3d' | '2d';
+const qsMode = new URLSearchParams(location.search).get('rendu');
+let renderMode: RenderMode = (qsMode === '2d' || qsMode === '3d' ? qsMode : (localStorage.getItem('casinholic-render') as RenderMode)) || '3d';
+let stage3d: Stage3D | null = null;
+
 // ------------------------------------------------------------ Pixi
 const app = new Application();
 const world = new Container();
@@ -40,7 +55,23 @@ async function initPixi() {
   await app.init({ resizeTo: $('#canvas'), antialias: true, backgroundAlpha: 0, resolution: Math.min(2, window.devicePixelRatio), autoDensity: true });
   $('#canvas').appendChild(app.canvas);
   app.stage.addChild(world);
-  app.ticker.add((t) => scene?.tick(Math.min(0.05, t.deltaMS / 1000)));
+  if (webglAvailable()) {
+    try {
+      stage3d = new Stage3D($('#canvas3d'));
+    } catch (e) {
+      console.warn('3D indisponible, rendu 2D', e);
+    }
+  }
+  if (!stage3d) renderMode = '2d';
+  updateRenderButton();
+  app.ticker.add((t) => {
+    scene?.tick(Math.min(0.05, t.deltaMS / 1000));
+    stage3d?.render(renderMode === '3d' ? ((scene as any)?.view3d ?? null) : null);
+  });
+  if (state) {
+    sceneGame = null;
+    render();
+  }
   window.addEventListener('resize', layout);
   new ResizeObserver(layout).observe($('#stage'));
   layout();
@@ -55,6 +86,26 @@ function layout() {
   world.scale.set(s);
   world.position.set(ox, oy);
   hudInner.style.transform = `translate(${ox}px, ${oy}px) scale(${s})`;
+  stage3d?.layout(w, h, ox, oy, s);
+}
+
+function updateRenderButton() {
+  const b = $('#render-mode');
+  b.textContent = renderMode === '3d' ? '3D' : '2D';
+  b.title = stage3d ? `Rendu ${renderMode.toUpperCase()} — cliquer pour passer en ${renderMode === '3d' ? '2D' : '3D'}` : 'WebGL indisponible : rendu 2D';
+  (b as HTMLButtonElement).disabled = !stage3d;
+}
+
+function setRenderMode(m: RenderMode) {
+  if (!stage3d) m = '2d';
+  renderMode = m;
+  localStorage.setItem('casinholic-render', m);
+  updateRenderButton();
+  // reconstruit la scène en cours avec l'autre moteur
+  const g = sceneGame;
+  sceneGame = null;
+  if (state) render();
+  else setScene(g);
 }
 
 function setScene(game: GameId | null) {
@@ -66,7 +117,11 @@ function setScene(game: GameId | null) {
   hudInner.innerHTML = '';
   if (!game) return;
   const ctx = { player: (id: string) => players.get(id) };
-  const Ctor = { roulette: RouletteScene, slots: SlotsScene, bouchon: BouchonScene, course: CourseScene }[game];
+  // la 3D n'est utilisée que si Pixi ET le moteur 3D sont prêts
+  const use3d = renderMode === '3d' && !!stage3d;
+  const Ctor = use3d
+    ? { roulette: Roulette3DScene, slots: Slots3DScene, bouchon: Bouchon3DScene, course: Course3DScene, blackjack: Blackjack3DScene }[game]
+    : { roulette: RouletteScene, slots: SlotsScene, bouchon: BouchonScene, course: CourseScene, blackjack: BlackjackScene }[game];
   scene = new Ctor(ctx, hudInner);
   world.addChild(scene.root);
 }
@@ -116,6 +171,34 @@ function render() {
   renderOverlay();
 }
 
+// ------------------------------------------------------------ QR code pour rejoindre (salon + pendant la soirée)
+const isLocal = () => ['localhost', '127.0.0.1'].includes(location.hostname);
+function joinUrl() {
+  if (!selectedIp) selectedIp = ips[0] ?? location.hostname;
+  const host = isLocal() ? `${selectedIp}${location.port ? ':' + location.port : ''}` : location.host;
+  return `${location.protocol}//${host}/play/?room=${state.code}`;
+}
+const qrCache = new Map<string, string>();
+async function qrFor(url: string) {
+  if (!qrCache.has(url)) qrCache.set(url, await QRCode.toDataURL(url, { margin: 1, width: 520, color: { dark: '#06180f', light: '#ffffff' } }));
+  return qrCache.get(url)!;
+}
+async function fillSideQr() {
+  const img = document.getElementById('side-qr') as HTMLImageElement | null;
+  if (!img) return;
+  const url = joinUrl();
+  img.src = await qrFor(url);
+}
+function showBigQr() {
+  const url = joinUrl();
+  const el = document.createElement('div');
+  el.className = 'qr-modal';
+  el.innerHTML = `<div class="panel"><h2 class="gold">Rejoins la table</h2><img alt="QR" /><div class="code">${state.code}</div><div class="url">${esc(url)}</div><div class="hint">Touche n'importe où pour fermer</div></div>`;
+  el.onclick = () => el.remove();
+  document.body.appendChild(el);
+  qrFor(url).then((d) => ((el.querySelector('img') as HTMLImageElement).src = d));
+}
+
 function renderSidebar() {
   const s = state;
   if (s.mode === 'lobby') return ($('#sidebar').innerHTML = '');
@@ -133,11 +216,14 @@ function renderSidebar() {
           p.immune ? `<span class="badge">👑</span>` : '',
         ].join('');
         return `<div class="pcard ${p.connected ? '' : 'off'}" style="--c:${p.color}">
-          <div class="av">${p.avatar}</div>
+          <div class="av">${avatarHtml(p.avatar, p.color, 40)}</div>
           <div><div class="nm">${esc(p.name)}</div><div class="sub">${p.stats.drunk} bues · ${p.stats.given} données</div></div>
           <div class="badges">${badges}</div></div>`;
       })
-      .join('');
+      .join('') +
+    `<div class="side-qr" id="side-qr-box" title="Agrandir le QR code"><img id="side-qr" alt="QR code" /><div>Rejoindre en cours de route<br><b>${s.code}</b> · touche pour agrandir</div></div>`;
+  fillSideQr();
+  $('#side-qr-box').onclick = showBigQr;
 }
 
 function renderOverlay() {
@@ -152,36 +238,21 @@ function renderOverlay() {
   if (s.mode === 'distribution') key = 'dist' + JSON.stringify([s.dist.phase, s.dist.revealIndex, s.dist.flows, s.dist.givers]);
   if (s.mode === 'tableEnd') key += s.table?.index + JSON.stringify(s.players.map((p: any) => p.stats.drunk));
   if (s.mode === 'game') key = 'game';
-  if (key === overlayKey) return;
+  if (key === overlayKey) {
+    if (s.mode === 'intro') updateIntroReady();
+    return;
+  }
   const prevMode = overlayKey.slice(0, 4);
   overlayKey = key;
 
   if (s.mode === 'game') return void (ov.innerHTML = '');
-  if (s.mode === 'intro') {
-    const t = s.table;
-    const rules: Record<GameId, string[]> = {
-      roulette: [`Mise 1 à ${LIMITS.rouletteBet} gorgées par pari (${LIMITS.rouletteTotal} max)`, 'Chances simples ×1 · Douzaines ×2 · Sixains ×4', 'Plein = CUL SEC + immunité 👑', 'Zéro = tes chances simples vont en prison 🔒'],
-      slots: ['Chacun son tour : tire le levier sur ton tel', 'Remplis ta cagnotte de gorgées', 'Quitte ou double après chaque gain', 'À la fin : distribution secrète !'],
-      bouchon: [`Mise 1 à ${LIMITS.bouchonBet} gorgées`, 'Garde le pouce appuyé sur ton écran', 'Lâche pour encaisser mise × multiplicateur', 'Si le bouchon saute avant : tu bois'],
-      course: [`Parie 1 à ${LIMITS.courseBet} gorgées sur un cheval`, 'Plus la cote est grosse, plus ça rapporte', 'Le gros outsider paie un CUL SEC', 'Mauvais cheval = tu bois ta mise'],
-    };
-    ov.innerHTML = `<div class="intro">
-      <div class="step">Table ${t.index + 1} / ${t.total} · ${t.rounds} ${GAME_INFO[t.game as GameId].unit}</div>
-      <div class="icon">${t.icon}</div><h1>${t.name}</h1><p>${t.tagline}</p>
-      <div class="rules">${rules[t.game as GameId].map((r) => `<span>${r}</span>`).join('')}</div>
-      ${t.happyHour ? '<div class="hh-banner">🍹 HAPPY HOUR : GAINS ×2 🍹</div>' : ''}</div>`;
-    gsap.from('.intro .icon', { scale: 0, rotation: -180, duration: 0.8, ease: 'back.out(1.7)' });
-    gsap.from('.intro h1', { y: 80, opacity: 0, duration: 0.6, delay: 0.2 });
-    gsap.from('.intro .rules span', { y: 30, opacity: 0, stagger: 0.12, delay: 0.5 });
-    sfx.fanfare();
-    return;
-  }
+  if (s.mode === 'intro') return renderIntro();
   if (s.mode === 'event') {
     const e = s.event;
     const target = e.target ? players.get(e.target) : null;
     ov.innerHTML = `<div class="intro panel" style="padding:50px 70px">
       <div class="step">Événement</div><div class="icon">${e.icon}</div><h1 class="pink" style="color:var(--pink)">${e.title}</h1><p>${e.text}</p>
-      ${target ? `<p style="font-size:42px;margin-top:20px">${target.avatar} <b style="color:${target.color}">${esc(target.name)}</b></p>` : ''}</div>`;
+      ${target ? `<p style="font-size:42px;margin-top:20px">${avatarHtml(target.avatar, target.color, 64)} <b style="color:${target.color}">${esc(target.name)}</b></p>` : ''}</div>`;
     gsap.from('.intro', { scale: 0.3, opacity: 0, duration: 0.6, ease: 'back.out(1.6)' });
     sfx.bigWin();
     return;
@@ -191,10 +262,56 @@ function renderOverlay() {
   if (s.mode === 'final') return renderFinal();
 }
 
+// ------------------------------------------------------------ explication des règles
+let introTimer: ReturnType<typeof setInterval> | null = null;
+let introStep = 0;
+
+function renderIntro() {
+  const t = state.table;
+  const steps = rulesFor(t.game as GameId);
+  introStep = 0;
+  $('#overlay').innerHTML = `<div class="intro2 panel">
+    <div class="i2-head"><div class="icon">${t.icon}</div><div><div class="step">Table ${t.index + 1} / ${t.total} · ${t.rounds} ${GAME_INFO[t.game as GameId].unit}</div><h1>${t.name}</h1></div>
+      ${t.happyHour ? '<div class="hh-banner">🍹 HAPPY HOUR : GAINS ×2</div>' : ''}</div>
+    <div class="i2-slides">${steps.map((st, i) => `<div class="i2-slide" data-i="${i}"><div class="i2-title"><span class="n">${i + 1}</span>${st.icon} ${st.title}</div>${st.visual}<div class="i2-text">${st.short}</div></div>`).join('')}</div>
+    <div class="i2-dots">${steps.map((_, i) => `<span data-i="${i}"></span>`).join('')}</div>
+    <div class="i2-ready" id="i2-ready"></div></div>`;
+  gsap.from('.intro2', { y: 60, opacity: 0, duration: 0.5, ease: 'back.out(1.5)' });
+  gsap.from('.intro2 .icon', { scale: 0, rotation: -180, duration: 0.8, ease: 'back.out(1.7)' });
+  showIntroStep(0);
+  if (introTimer) clearInterval(introTimer);
+  introTimer = setInterval(() => {
+    if (state?.mode !== 'intro' || !document.querySelector('.intro2')) {
+      clearInterval(introTimer!);
+      introTimer = null;
+      return;
+    }
+    showIntroStep((introStep + 1) % steps.length);
+  }, 7000);
+  updateIntroReady();
+  sfx.fanfare();
+}
+
+function showIntroStep(i: number) {
+  introStep = i;
+  document.querySelectorAll('.i2-slide').forEach((el) => el.classList.toggle('on', Number((el as HTMLElement).dataset.i) === i));
+  document.querySelectorAll('.i2-dots span').forEach((el) => el.classList.toggle('on', Number((el as HTMLElement).dataset.i) <= i));
+  if (i > 0) sfx.whoosh();
+}
+
+function updateIntroReady() {
+  const el = document.getElementById('i2-ready');
+  if (!el || state.mode !== 'intro') return;
+  const connected = state.players.filter((p: any) => p.connected);
+  const ready = new Set(state.ready ?? []);
+  el.innerHTML = `<div class="lbl">Appuie sur <b>PRÊT</b> sur ton téléphone · <b>${connected.filter((p: any) => ready.has(p.id)).length} / ${connected.length}</b> · le jeu démarre quand tout le monde est prêt</div>
+    <div class="who">${connected.map((p: any) => `<div class="rd ${ready.has(p.id) ? 'ok' : ''}">${avatarHtml(p.avatar, p.color, 54)}<span>${esc(p.name)}</span></div>`).join('')}</div>`;
+}
+
 function tag(id: string, big = false) {
   const p = players.get(id);
   if (!p) return '?';
-  return `<span style="color:${p.color};${big ? 'font-size:28px' : ''}">${p.avatar} ${esc(p.name)}</span>`;
+  return `<span style="color:${p.color};display:inline-flex;align-items:center;gap:6px;${big ? 'font-size:28px' : ''}">${avatarHtml(p.avatar, p.color, big ? 36 : 26)} ${esc(p.name)}</span>`;
 }
 
 function renderDistribution(fresh: boolean) {
@@ -218,13 +335,13 @@ function renderDistribution(fresh: boolean) {
     const p = players.get(g.id);
     const mine = d.flows.filter((f: any) => f.from === g.id);
     body = `<div class="subtitle">Révélation ${d.revealIndex + 1} / ${d.givers.length}</div>
-      <div class="reveal-giver"><div class="av">${p?.avatar}</div><div class="nm" style="color:${p?.color}">${esc(p?.name ?? '')}</div><div class="subtitle">distribue ${g.sips} gorgées${g.culsec ? ' et ' + g.culsec + ' cul sec' : ''}</div></div>
+      <div class="reveal-giver"><div class="av">${avatarHtml(p?.avatar, p?.color, 110)}</div><div class="nm" style="color:${p?.color}">${esc(p?.name ?? '')}</div><div class="subtitle">distribue ${g.sips} gorgées${g.culsec ? ' et ' + g.culsec + ' cul sec' : ''}</div></div>
       <div class="flows">${mine.map(flowHtml).join('')}</div>`;
     sfx.whoosh();
   } else {
     if (d.pigeon) {
       const p = players.get(d.pigeon.id);
-      body = `<div class="pigeon"><div class="av">${p?.avatar}</div><h1>LE PIGEON</h1><div style="font-size:40px;color:${p?.color};font-weight:800">${esc(p?.name ?? '')}</div><div class="subtitle" style="font-size:28px">reçoit ${d.pigeon.sips} gorgées au total 🐦</div></div>`;
+      body = `<div class="pigeon"><div class="av">${avatarHtml(p?.avatar, p?.color, 130)}</div><h1>LE PIGEON</h1><div style="font-size:40px;color:${p?.color};font-weight:800">${esc(p?.name ?? '')}</div><div class="subtitle" style="font-size:28px">reçoit ${d.pigeon.sips} gorgées au total 🐦</div></div>`;
       sfx.bigWin();
     } else {
       body = `<div class="flows">${d.flows.map(flowHtml).join('') || '<div class="empty">Personne n’a rien reçu !</div>'}</div><div class="subtitle" style="margin-top:20px">À boire ! 🍻</div>`;
@@ -239,7 +356,7 @@ function renderBoard(title: string, withActions: boolean) {
   const list = [...state.players].sort((a: any, b: any) => b.stats.drunk - a.stats.drunk);
   $('#overlay').innerHTML = `<div class="board panel"><h1>${title}</h1>
     <div class="rank-row rank-head"><span></span><span></span><span></span><span class="stat">BUES</span><span class="stat">DONNÉES</span><span class="stat">MISÉES</span></div>
-    ${list.map((p: any, i: number) => `<div class="rank-row" style="--c:${p.color};animation:slidein .4s ${i * 0.08}s both"><span class="pos">${i + 1}</span><span class="av">${p.avatar}</span><b>${esc(p.name)}</b>
+    ${list.map((p: any, i: number) => `<div class="rank-row" style="--c:${p.color};animation:slidein .4s ${i * 0.08}s both"><span class="pos">${i + 1}</span><span class="av">${avatarHtml(p.avatar, p.color, 40)}</span><b>${esc(p.name)}</b>
       <span class="stat"><b>${p.stats.drunk}</b>${p.stats.culsecReceived ? ` <small>+${p.stats.culsecReceived} 🥃</small>` : ''}</span><span class="stat">${p.stats.given}</span><span class="stat">${p.stats.staked}</span></div>`).join('')}
     ${withActions ? '' : '<div class="subtitle" style="text-align:center;color:var(--muted);margin-top:10px">Pensez à boire ce que vous devez ! 🍺</div>'}</div>`;
 }
@@ -249,12 +366,12 @@ function renderFinal() {
   const cards = f.titles
     .map((t: any, i: number) => {
       const p = players.get(t.id);
-      return `<div class="title-card" style="animation-delay:${i * 0.25}s"><div class="ic">${t.icon}</div><h3>${t.title}</h3><div class="who">${p?.avatar}<b style="color:${p?.color}">${esc(p?.name ?? '')}</b></div><div class="val">${t.value} ${t.desc}</div></div>`;
+      return `<div class="title-card" style="animation-delay:${i * 0.25}s"><div class="ic">${t.icon}</div><h3>${t.title}</h3><div class="who">${avatarHtml(p?.avatar, p?.color, 40)}<b style="color:${p?.color}">${esc(p?.name ?? '')}</b></div><div class="val">${t.value} ${t.desc}</div></div>`;
     })
     .join('');
   const list = f.ranking.map((id: string) => players.get(id)).filter(Boolean);
   $('#overlay').innerHTML = `<div class="board panel" style="width:min(1300px,94%)"><h1>🏆 Fin de soirée 🏆</h1><div class="titles">${cards}</div>
-    ${list.slice(0, 6).map((p: any, i: number) => `<div class="rank-row" style="--c:${p.color}"><span class="pos">${i + 1}</span><span class="av">${p.avatar}</span><b>${esc(p.name)}</b><span class="stat"><b>${p.stats.drunk}</b><small>bues</small></span><span class="stat">${p.stats.given}<small>données</small></span><span class="stat">${p.stats.staked}<small>misées</small></span></div>`).join('')}
+    ${list.slice(0, 6).map((p: any, i: number) => `<div class="rank-row" style="--c:${p.color}"><span class="pos">${i + 1}</span><span class="av">${avatarHtml(p.avatar, p.color, 40)}</span><b>${esc(p.name)}</b><span class="stat"><b>${p.stats.drunk}</b><small>bues</small></span><span class="stat">${p.stats.given}<small>données</small></span><span class="stat">${p.stats.staked}<small>misées</small></span></div>`).join('')}
     <div class="actions"><button class="big-btn" id="replay">Rejouer</button><button class="ghost-btn" id="tolobby">Retour au salon</button></div></div>`;
   $('#replay').onclick = () => act('host:start');
   $('#tolobby').onclick = () => act('host:lobby');
@@ -270,10 +387,8 @@ async function renderLobby() {
     overlayKey = 'lobby' + s.code;
     lobbyBuilt = false;
   }
-  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  if (!selectedIp) selectedIp = ips[0] ?? location.hostname;
-  const host = local ? `${selectedIp}${location.port ? ':' + location.port : ''}` : location.host;
-  const url = `${location.protocol}//${host}/play/?room=${s.code}`;
+  const local = isLocal();
+  const url = joinUrl();
   if (!lobbyBuilt) {
     lobbyBuilt = true;
     ov.innerHTML = `<div class="lobby-wrap">
@@ -301,11 +416,11 @@ async function renderLobby() {
   const qr = $('#qr') as HTMLImageElement;
   if (qr.dataset.url !== url) {
     qr.dataset.url = url;
-    qr.src = await QRCode.toDataURL(url, { margin: 1, width: 520, color: { dark: '#06180f', light: '#ffffff' } });
+    qr.src = await qrFor(url);
   }
   $('#pcount').textContent = s.players.length ? `(${s.players.length})` : '';
   $('#pgrid').innerHTML = s.players.length
-    ? s.players.map((p: any) => `<div class="pbig ${p.connected ? '' : 'off'}" style="--c:${p.color};${p.connected ? '' : 'opacity:.4'}"><button class="kick" data-kick="${p.id}">✕</button><div class="av">${p.avatar}</div><div class="nm" style="color:${p.color}">${esc(p.name)}</div></div>`).join('')
+    ? s.players.map((p: any) => `<div class="pbig ${p.connected ? '' : 'off'}" style="--c:${p.color};${p.connected ? '' : 'opacity:.4'}"><button class="kick" data-kick="${p.id}">✕</button><div class="av">${avatarHtml(p.avatar, p.color, 84)}</div><div class="nm" style="color:${p.color}">${esc(p.name)}</div></div>`).join('')
     : '<div class="empty">Personne pour l’instant…<br>Sortez les téléphones ! 📱</div>';
   document.querySelectorAll('[data-kick]').forEach((b) => ((b as HTMLElement).onclick = () => act('host:kick', { id: (b as HTMLElement).dataset.kick })));
   renderSettings();
@@ -369,6 +484,7 @@ setInterval(() => {
 }, 200);
 
 $('#skip').onclick = () => act('host:skip');
+$('#render-mode').onclick = () => setRenderMode(renderMode === '3d' ? '2d' : '3d');
 $('#mute').onclick = () => {
   unlockAudio();
   $('#mute').textContent = toggleMute() ? '🔇' : '🔊';

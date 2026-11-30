@@ -1,6 +1,8 @@
 import { io } from 'socket.io-client';
 import { mountLogo } from '../shared/logo.ts';
-import { AVATARS, BETS, GAME_INFO, HORSES, LIMITS, numberColor, payoutLabel, type GameId } from '../../shared/game-data.ts';
+import { AVATAR_IDS, AVATAR_NAMES, avatarHtml, isAvatarId } from '../../shared/avatars.ts';
+import { rulesFor } from '../shared/rules.ts';
+import { BETS, GAME_INFO, HORSES, LIMITS, numberColor, payoutLabel, type GameId } from '../../shared/game-data.ts';
 
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const main = $('#main');
@@ -17,7 +19,13 @@ let live: (() => void) | null = null;
 
 // état local de l'interface
 const ui = {
-  avatar: localStorage.getItem('casinholic-avatar') ?? AVATARS[Math.floor(Math.random() * AVATARS.length)],
+  avatar: (() => {
+    const a = localStorage.getItem('casinholic-avatar') ?? '';
+    return isAvatarId(a) ? a : AVATAR_IDS[Math.floor(Math.random() * AVATAR_IDS.length)];
+  })() as string,
+  photo: localStorage.getItem('casinholic-photo') ?? '',
+  usePhoto: localStorage.getItem('casinholic-use-photo') === '1',
+  editAvatar: false,
   name: localStorage.getItem('casinholic-name') ?? '',
   tab: 'simples',
   amount: 1,
@@ -28,6 +36,7 @@ const ui = {
   risingRound: -1,
   pulled: false,
   courseRound: -1,
+  bjAmount: 1,
 };
 
 const socket = io({ transports: ['websocket', 'polling'] });
@@ -38,7 +47,7 @@ function tryJoin(name?: string) {
   if (!code) return render();
   const token = localStorage.getItem(tokenKey()) ?? undefined;
   if (!token && !name) return render();
-  socket.emit('player:join', { code, name, avatar: ui.avatar, token }, (r: any) => {
+  socket.emit('player:join', { code, name, avatar: ui.avatar, photo: ui.usePhoto && ui.photo ? ui.photo : undefined, token }, (r: any) => {
     if (!r.ok) {
       if (token) {
         localStorage.removeItem(tokenKey());
@@ -127,7 +136,7 @@ function renderBar() {
   document.documentElement.style.setProperty('--c', me.color);
   bar.classList.remove('hidden');
   const t = state.table;
-  bar.innerHTML = `<span class="av">${me.avatar}</span><div><div class="nm">${esc(me.name)}</div><div class="sub">${t && state.mode !== 'lobby' ? `${t.icon} ${t.name}` : 'Salon ' + state.code}</div></div>
+  bar.innerHTML = `<span class="av">${avatarHtml(me.avatar, me.color, 38)}</span><div><div class="nm">${esc(me.name)}</div><div class="sub">${t && state.mode !== 'lobby' ? `${t.icon} ${t.name}` : 'Salon ' + state.code}</div></div>
     <div class="right">${me.shield ? `<span class="pill">🛡️${me.shield}</span>` : ''}${me.immune ? '<span class="pill">👑</span>' : ''}<span class="pill timer hidden" id="tmr"></span></div>`;
   const drink = me.toDrink || me.culSecToDrink;
   db.classList.toggle('hidden', !drink);
@@ -160,16 +169,28 @@ function pickScreen(): Screen {
   switch (s.mode) {
     case 'lobby':
       return {
-        key: 'lobby' + s.players.map((p: any) => p.id).join(),
-        html: () => `<div class="center"><div class="big-emoji">${s.me.avatar}</div><div class="title">Tu es à la table !</div>
+        key: 'lobby' + s.players.map((p: any) => p.id + p.avatar).join() + ui.editAvatar,
+        html: () => `<div class="center"><div style="margin:10px 0">${avatarHtml(s.me.avatar, s.me.color, 120)}</div><div class="title">Tu es à la table !</div>
           <p class="muted">La soirée commence quand l’hôte appuie sur « Lancer ». Regarde la télé 📺</p>
-          <div class="plist">${s.players.map((p: any) => `<span style="color:${p.color}">${p.avatar} ${esc(p.name)}</span>`).join('')}</div>
-          <button class="btn" data-act="leave" style="margin-top:40px;font-size:14px;opacity:.6">Changer de pseudo</button></div>`,
+          ${ui.editAvatar ? avatarPicker() + '<button class="btn gold" data-act="avatar-save">Valider mon avatar</button>' : '<button class="btn" data-act="avatar-edit">🎭 Changer d’avatar</button>'}
+          <div class="plist">${s.players.map((p: any) => `<span style="color:${p.color}">${avatarHtml(p.avatar, p.color, 28)} ${esc(p.name)}</span>`).join('')}</div>
+          <button class="btn" data-act="leave" style="margin-top:30px;font-size:14px;opacity:.6">Changer de pseudo</button></div>`,
+        bind: bindAvatarPicker,
       };
     case 'intro':
       return {
-        key: 'intro' + s.table.index,
-        html: () => `<div class="center" style="margin-top:40px"><div class="muted">TABLE ${s.table.index + 1} / ${s.table.total}</div><div class="big-emoji">${s.table.icon}</div><div class="title">${s.table.name}</div><p>${s.table.tagline}</p>${s.table.happyHour ? '<div class="title" style="color:var(--pink)">🍹 HAPPY HOUR ×2</div>' : ''}</div>`,
+        key: 'intro' + s.table.index + (s.ready.includes(s.me.id) ? 'r' : '') + s.ready.join() + '/' + s.players.filter((p: any) => p.connected).length,
+        html: () => {
+          const me = s.ready.includes(s.me.id);
+          const connected = s.players.filter((p: any) => p.connected);
+          const rules = rulesFor(s.table.game as GameId);
+          return `<div class="center" style="margin-top:10px"><div class="muted">TABLE ${s.table.index + 1} / ${s.table.total}</div><div class="big-emoji" style="font-size:64px">${s.table.icon}</div><div class="title">${s.table.name}</div>
+            ${s.table.happyHour ? '<div class="title" style="color:var(--pink);font-size:22px">🍹 HAPPY HOUR ×2</div>' : ''}</div>
+            <div class="rules-mini">${rules.map((r, i) => `<div class="rule"><span class="n">${i + 1}</span><span class="ic">${r.icon}</span><div><b>${r.title}</b><small>${r.short}</small></div></div>`).join('')}</div>
+            <button class="btn ${me ? '' : 'gold'} ready-btn" data-act="${me ? 'unready' : 'ready'}">${me ? '✅ Prêt ! (toucher pour annuler)' : 'JE SUIS PRÊT'}</button>
+            <div class="center muted" style="margin-top:10px">${s.ready.length} / ${connected.length} prêts — le jeu démarre quand tout le monde l’est</div>
+            <div class="plist">${connected.map((p: any) => `<span style="color:${p.color};opacity:${s.ready.includes(p.id) ? 1 : 0.45}">${avatarHtml(p.avatar, p.color, 26)} ${esc(p.name)}${s.ready.includes(p.id) ? ' ✓' : ''}</span>`).join('')}</div>`;
+        },
       };
     case 'game':
       return gameScreen();
@@ -185,7 +206,7 @@ function pickScreen(): Screen {
         key: 'event' + s.event.id,
         html: () => {
           const t = s.event.target ? s.players.find((p: any) => p.id === s.event.target) : null;
-          return `<div class="center" style="margin-top:40px"><div class="big-emoji">${s.event.icon}</div><div class="title" style="color:var(--pink)">${s.event.title}</div><p style="font-size:18px">${s.event.text}</p>${t ? `<div class="title" style="color:${t.color}">${t.avatar} ${esc(t.name)}${t.id === s.me.id ? ' (toi !)' : ''}</div>` : ''}</div>`;
+          return `<div class="center" style="margin-top:40px"><div class="big-emoji">${s.event.icon}</div><div class="title" style="color:var(--pink)">${s.event.title}</div><p style="font-size:18px">${s.event.text}</p>${t ? `<div class="title" style="color:${t.color}">${avatarHtml(t.avatar, t.color, 48)} ${esc(t.name)}${t.id === s.me.id ? ' (toi !)' : ''}</div>` : ''}</div>`;
         },
       };
     case 'final':
@@ -207,28 +228,93 @@ function statsGrid() {
   return `<div class="stat-grid"><div><b>${st.drunk}</b>gorgées bues</div><div><b>${st.given}</b>gorgées données</div><div><b>${st.staked}</b>gorgées misées</div><div><b>${st.culsecReceived}</b>culs secs reçus</div></div>`;
 }
 
+// ------------------------------------------------------------ avatars
+function avatarPicker() {
+  const photoOn = ui.usePhoto && !!ui.photo;
+  return `<div class="avatars">${AVATAR_IDS.map((a) => `<button data-av="${a}" class="${!photoOn && a === ui.avatar ? 'on' : ''}" title="${AVATAR_NAMES[a]}">${avatarHtml(a, '#8c1027', 52)}</button>`).join('')}</div>
+    <div class="photo-row">
+      <button class="photo-pick ${photoOn ? 'on' : ''}" id="photo-pick">${ui.photo ? avatarHtml('photo:' + ui.photo, '#8c1027', 52) : '<span class="cam">📷</span>'}</button>
+      <label class="btn photo-btn">📸 ${ui.photo ? 'Changer ma photo' : 'Utiliser une photo'}<input type="file" accept="image/*" id="photo-file" hidden /></label>
+    </div>`;
+}
+
+function bindAvatarPicker() {
+  document.querySelectorAll('[data-av]').forEach((b) =>
+    b.addEventListener('click', () => {
+      ui.avatar = (b as HTMLElement).dataset.av!;
+      ui.usePhoto = false;
+      document.querySelectorAll('[data-av]').forEach((x) => x.classList.toggle('on', x === b));
+      document.getElementById('photo-pick')?.classList.remove('on');
+    }),
+  );
+  document.getElementById('photo-pick')?.addEventListener('click', () => {
+    if (!ui.photo) return ($('#photo-file') as HTMLInputElement).click();
+    ui.usePhoto = true;
+    document.querySelectorAll('[data-av]').forEach((x) => x.classList.remove('on'));
+    $('#photo-pick').classList.add('on');
+  });
+  document.getElementById('photo-file')?.addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try {
+      ui.photo = await squarePhoto(f);
+      ui.usePhoto = true;
+      try {
+        localStorage.setItem('casinholic-photo', ui.photo);
+      } catch {}
+      // garder le pseudo / code tapés avant de reconstruire l'écran
+      const n = document.getElementById('name') as HTMLInputElement | null;
+      if (n) ui.name = n.value;
+      const c = document.getElementById('code') as HTMLInputElement | null;
+      if (c) code = c.value.trim().toUpperCase();
+      screenKey = '';
+      render();
+    } catch {
+      alert('Impossible de lire cette image.');
+    }
+  });
+}
+
+function saveAvatarChoice() {
+  localStorage.setItem('casinholic-avatar', ui.avatar);
+  localStorage.setItem('casinholic-use-photo', ui.usePhoto ? '1' : '0');
+}
+
+/** Recadre la photo au carré (centre) et la réduit à 256 px en JPEG (~20 Ko). */
+async function squarePhoto(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 function joinScreen(): Screen {
   return {
     key: 'join' + joinError + code,
     html: () => `<div class="join"><div class="join-logo" id="join-logo"></div><p class="center muted">Le casino où on mise des gorgées 🍺</p>
       <input class="field code" id="code" maxlength="4" placeholder="CODE" value="${esc(code)}" autocomplete="off" />
       <input class="field" id="name" maxlength="14" placeholder="Ton pseudo" value="${esc(ui.name)}" autocomplete="off" />
-      <div class="avatars">${AVATARS.map((a) => `<button data-av="${a}" class="${a === ui.avatar ? 'on' : ''}">${a}</button>`).join('')}</div>
+      ${avatarPicker()}
       <button class="btn gold" id="go" style="margin-top:18px">Rejoindre la table</button>
       <div class="error">${esc(joinError)}</div></div>`,
     bind: () => {
       mountLogo($('#join-logo'), { layout: 'col' });
-      document.querySelectorAll('[data-av]').forEach((b) =>
-        b.addEventListener('click', () => {
-          ui.avatar = (b as HTMLElement).dataset.av!;
-          document.querySelectorAll('[data-av]').forEach((x) => x.classList.toggle('on', x === b));
-        }),
-      );
+      bindAvatarPicker();
       $('#go').onclick = () => {
         code = ($('#code') as HTMLInputElement).value.trim().toUpperCase();
         ui.name = ($('#name') as HTMLInputElement).value.trim();
         localStorage.setItem('casinholic-name', ui.name);
-        localStorage.setItem('casinholic-avatar', ui.avatar);
+        saveAvatarChoice();
         joinError = '';
         if (!ui.name) {
           joinError = 'Il te faut un pseudo !';
@@ -248,6 +334,7 @@ function gameScreen(): Screen {
   if (id === 'roulette') return rouletteScreen(g);
   if (id === 'slots') return slotsScreen(g);
   if (id === 'bouchon') return bouchonScreen(g);
+  if (id === 'blackjack') return blackjackScreen(g);
   return courseScreen(g);
 }
 
@@ -324,7 +411,7 @@ function slotsScreen(g: any): Screen {
   if (g.phase === 'turn')
     return {
       key: 'sl-vote' + g.turn + g.myVote,
-      html: () => `${top}<div class="center"><div class="big-emoji">${active?.avatar}</div><div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>va tirer le levier… Tu paries quoi ?</p></div>
+      html: () => `${top}<div class="center"><div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 96) : ''}</div><div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>va tirer le levier… Tu paries quoi ?</p></div>
         <div class="row2"><button class="btn ${g.myVote === 'win' ? 'green' : ''}" data-act="vote" data-v="win">👍 Il gagne</button><button class="btn ${g.myVote === 'lose' ? 'pink' : ''}" data-act="vote" data-v="lose">👎 Il perd</button></div>
         <p class="center muted">Mauvais pari = 1 gorgée</p>`,
     };
@@ -334,16 +421,16 @@ function slotsScreen(g: any): Screen {
     return {
       key: 'sl-double' + g.turn,
       html: () => `${top}<div class="verdict w">${esc(g.result.label)}</div><p class="center">Tu encaisses ou tu tentes le <b>quitte ou double</b> ?<br><span class="muted">Perdu = tu bois ton gain</span></p>
-        <button class="btn green" data-act="double" data-c="0">💰 J’encaisse +${g.result.gain}</button><button class="btn gold" data-act="double" data-c="1">🪙 Quitte ou double</button>`,
+        <button class="btn green" data-act="double" data-c="0">💰 J’encaisse +${g.result.gain}</button><button class="btn gold" data-act="double" data-c="1">🎲 Quitte ou double</button>`,
     };
   const vote = g.voteOk === null ? '' : g.voteOk ? '<div class="verdict w">Bien vu ! 👍</div>' : '<div class="verdict l">Raté ! +1 gorgée</div>';
-  const coin = g.coin === null ? '' : g.coin ? '<div class="verdict w">🪙 DOUBLÉ !</div>' : '<div class="verdict l">🪙 PERDU…</div>';
+  const coin = g.coin === null ? '' : g.coin ? '<div class="verdict w">🎲 DOUBLÉ !</div>' : '<div class="verdict l">🎲 PERDU…</div>';
   return {
     key: 'sl-res' + g.turn + g.phase + g.voteOk + g.coin,
     html: () => `${top}<div class="verdict">${esc(g.result?.label ?? '')}</div>${vote}${coin}
       <div class="card">${g.ranking.map((r: any, i: number) => {
         const p = state.players.find((x: any) => x.id === r.id);
-        return `<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${i + 1}. ${p?.avatar} ${esc(p?.name ?? '')}</span><b>${r.c} 🍺</b></div>`;
+        return `<div style="display:flex;justify-content:space-between;padding:4px 0"><span style="display:inline-flex;align-items:center;gap:6px">${i + 1}. ${avatarHtml(p?.avatar, p?.color, 24)} ${esc(p?.name ?? '')}</span><b>${r.c} 🍺</b></div>`;
       }).join('')}</div>`,
   };
 }
@@ -482,6 +569,60 @@ function courseScreen(g: any): Screen {
   };
 }
 
+// ------------------------------------------------------------ black jack
+const cardHtml = (c: any) =>
+  c ? `<span class="pcard ${c.s === '♥' || c.s === '♦' ? 'red' : ''}">${c.r}<small>${c.s}</small></span>` : '<span class="pcard back"></span>';
+const handHtml = (cards: any[]) => `<div class="phand">${cards.map(cardHtml).join('')}</div>`;
+
+function blackjackScreen(g: any): Screen {
+  const head = header(g, `Main ${g.round}/${g.rounds}`);
+  const dealer = `<div class="bj-row"><span class="muted">Banque</span>${handHtml(g.dealer.cards)}<b>${g.dealer.total || ''}</b></div>`;
+  const me = g.hand;
+  const mine = me
+    ? `<div class="bj-row me"><span>Toi${me.doubled ? ' (doublé)' : ''}</span>${handHtml(me.cards)}<b class="${me.total > 21 ? 'bust' : ''}">${me.soft && me.total < 21 ? `${me.total - 10} / ${me.total}` : me.total}</b></div>`
+    : '';
+  if (g.phase === 'bet') {
+    const amt = g.bet ?? ui.bjAmount;
+    return {
+      key: 'bj-bet' + JSON.stringify([g.round, g.bet, g.locked, ui.bjAmount]),
+      html: () => `${head}<div class="center" style="margin-top:16px"><div class="big-emoji">🃏</div><div class="title">Ta mise</div>
+        <p class="muted">Gagné = tu distribues ta mise · Black Jack = ×2 · Perdu = tu la bois</p></div>
+        ${g.locked ? `<div class="verdict">✔ ${amt} gorgée${amt > 1 ? 's' : ''} misée${amt > 1 ? 's' : ''}. Regarde la télé !</div>` : `${amountPicker(amt, LIMITS.blackjackBet, 'bj-amount')}<button class="btn gold" data-act="bj:lock">Valider ma mise</button>`}`,
+    };
+  }
+  if (g.phase === 'turn' && g.isActive) {
+    return {
+      key: 'bj-turn' + JSON.stringify([g.round, me?.cards.length, g.canDouble]),
+      html: () => `${head}<div class="center title" style="margin:10px 0">À toi de jouer !</div>${dealer}${mine}
+        <div class="bj-btns">
+          <button class="btn bj-hit" data-act="bj:hit">CARTE !</button>
+          <button class="btn bj-stand" data-act="bj:stand">STOP</button>
+          ${g.canDouble ? `<button class="btn gold" data-act="bj:double">DOUBLER (mise ${me.bet * 2}, 1 carte)</button>` : ''}
+        </div>`,
+      bind: () => navigator.vibrate?.([60, 40, 60]),
+    };
+  }
+  const o = g.outcome;
+  const active = g.activeId ? state.players.find((p: any) => p.id === g.activeId) : null;
+  const label: Record<string, string> = {
+    win: `<div class="verdict w">Gagné ! Tu distribues ${o?.give} 🍺</div>`,
+    blackjack: `<div class="verdict w">⭐ BLACK JACK ! Tu distribues ${o?.give} 🍺</div>`,
+    push: '<div class="verdict">Égalité avec la banque : rien à boire</div>',
+    lose: `<div class="verdict l">La banque gagne : tu bois ${o?.drink} 🍺</div>`,
+    bust: `<div class="verdict l">Sauté ! Tu bois ${o?.drink} 🍺</div>`,
+  };
+  let status = '';
+  if (g.phase === 'deal') status = 'Distribution des cartes…';
+  if (g.phase === 'turn') status = active ? `Au tour de ${avatarHtml(active.avatar, active.color, 26)} <b style="color:${active.color}">${esc(active.name)}</b>` : '';
+  if (g.phase === 'dealer') status = 'La banque joue…';
+  if (me?.status === 'bust' && g.phase !== 'result') status = '💥 Sauté… on attend la fin de la main';
+  if (me?.status === 'blackjack' && g.phase !== 'result') status = '⭐ BLACK JACK ! Attends la banque…';
+  return {
+    key: 'bj-wait' + JSON.stringify([g.phase, g.round, g.activeId, me?.cards.length, g.dealer.cards.length, g.dealer.total, !!o]),
+    html: () => `${head}${dealer}${mine}<div class="center" style="margin-top:16px;font-size:19px">${status}</div>${o ? label[o.result] : ''}`,
+  };
+}
+
 // ------------------------------------------------------------ distribution
 function distScreen(): Screen {
   const d = state.dist;
@@ -502,7 +643,7 @@ function distScreen(): Screen {
       ${targets.map((t: any) => {
         const v = me.alloc[t.id] ?? 0;
         const cs = me.culsecAlloc[t.id] ?? 0;
-        return `<div class="target" style="--tc:${t.p?.color}"><span class="av">${t.p?.avatar}</span><span class="nm">${esc(t.p?.name ?? '')}${cs ? `<small>🥃 ×${cs}</small>` : ''}</span>
+        return `<div class="target" style="--tc:${t.p?.color}"><span class="av">${avatarHtml(t.p?.avatar, t.p?.color, 36)}</span><span class="nm">${esc(t.p?.name ?? '')}${cs ? `<small>🥃 ×${cs}</small>` : ''}</span>
           ${me.culsec ? `<button class="cs-btn" data-act="dist-cs" data-t="${t.id}" ${me.remainingCulsec <= 0 ? 'disabled style="opacity:.3"' : ''}>🥃+</button>` : ''}
           ${me.sips ? `<div class="stepper"><button data-act="dist" data-t="${t.id}" data-d="-1" ${v <= 0 ? 'disabled' : ''}>−</button><span class="v">${v}</span><button class="plus" data-act="dist" data-t="${t.id}" data-d="1" ${me.remaining <= 0 || v >= t.max ? 'disabled' : ''}>+</button></div>` : ''}</div>`;
       }).join('')}
@@ -525,6 +666,21 @@ document.addEventListener('click', (e) => {
     case 'drank':
       send('drank');
       navigator.vibrate?.(50);
+      break;
+    case 'ready':
+    case 'unready':
+      send('ready', { ready: a === 'ready' });
+      navigator.vibrate?.(40);
+      break;
+    case 'avatar-edit':
+      ui.editAvatar = true;
+      rerender();
+      break;
+    case 'avatar-save':
+      ui.editAvatar = false;
+      saveAvatarChoice();
+      send('avatar', ui.usePhoto && ui.photo ? { photo: ui.photo } : { avatar: ui.avatar });
+      rerender();
       break;
     case 'leave':
       localStorage.removeItem(tokenKey());
@@ -572,6 +728,21 @@ document.addEventListener('click', (e) => {
       break;
     case 'course:lock':
       send('course:lock');
+      break;
+    case 'bj-amount':
+      ui.bjAmount = Number(el.dataset.n);
+      send('bj:bet', { amount: ui.bjAmount });
+      rerender();
+      break;
+    case 'bj:lock':
+      send('bj:bet', { amount: ui.bjAmount });
+      send('bj:lock');
+      break;
+    case 'bj:hit':
+    case 'bj:stand':
+    case 'bj:double':
+      send(a);
+      navigator.vibrate?.(30);
       break;
     case 'dist':
       send('dist:add', { target: el.dataset.t, delta: Number(el.dataset.d) });

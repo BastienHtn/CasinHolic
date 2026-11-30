@@ -28,6 +28,11 @@ function lanIps() {
     .map((i) => i!.address)
     .sort((a, b) => Number(b.startsWith('192.168.')) - Number(a.startsWith('192.168.')));
 }
+app.get('/avatar/:code/:id', (req, res) => {
+  const ph = rooms.get(String(req.params.code).toUpperCase())?.photos.get(String(req.params.id));
+  if (!ph) return res.status(404).end();
+  res.set('Content-Type', 'image/jpeg').set('Cache-Control', 'public, max-age=86400').send(ph.buf);
+});
 app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
 app.get('/api/lan', (_req, res) => res.json({ ips: lanIps() }));
 
@@ -67,7 +72,7 @@ io.on('connection', (socket: Socket) => {
     if (room && isHost && typeof d?.type === 'string') room.hostAction(d.type, d.data ?? {});
   });
 
-  socket.on('player:join', (d: { code: string; name?: string; avatar?: string; token?: string }, cb: (r: any) => void) => {
+  socket.on('player:join', (d: { code: string; name?: string; avatar?: string; photo?: string; token?: string }, cb: (r: any) => void) => {
     const r = rooms.get(String(d?.code ?? '').toUpperCase().trim());
     if (!r) return cb?.({ ok: false, error: 'Salon introuvable. Vérifie le code sur la télé.' });
     let p = d.token ? r.players.find((x) => x.token === d.token) : undefined;
@@ -80,6 +85,7 @@ io.on('connection', (socket: Socket) => {
       if (r.players.some((x) => x.name.toLowerCase() === d.name!.trim().toLowerCase()))
         return cb?.({ ok: false, error: 'Ce pseudo est déjà pris.' });
       p = r.addPlayer(d.name, d.avatar ?? '', socket.id);
+      if (d.photo) r.setPhoto(p, d.photo);
     }
     room = r;
     playerId = p.id;
@@ -101,6 +107,12 @@ io.on('connection', (socket: Socket) => {
       p.connected = false;
       p.socketId = null;
       room.game?.onDisconnect?.(p);
+      // petit délai : un téléphone qui recharge sa page ne doit pas lancer le jeu sans lui
+      const r = room;
+      setTimeout(() => {
+        r.checkReady();
+        r.sync();
+      }, 6000);
     }
     room.sync();
   });

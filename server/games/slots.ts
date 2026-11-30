@@ -160,15 +160,15 @@ export class SlotsGame implements Game {
       const g = this.last!.gain;
       if (this.coin) {
         this.cagnotte[p.id] += g;
-        this.room.toast(`🪙 Quitte ou double gagné ! ${p.name} : +${g} de plus`);
+        this.room.toast(`🎲 Quitte ou double gagné ! ${p.name} : +${g} de plus`);
       } else {
         this.cagnotte[p.id] = Math.max(0, this.cagnotte[p.id] - g);
         this.room.drinkRaw(p, g);
-        this.room.toast(`🪙 Raté ! ${p.name} perd ses ${g} gorgées et les boit`);
+        this.room.toast(`🎲 Raté ! ${p.name} perd ses ${g} gorgées et les boit`);
       }
       this.room.fx(p, this.coin ? 'win' : 'lose');
       this.phase = 'doubleResult';
-      this.endTurn(2600);
+      this.endTurn(3800); // la TV ramasse la pièce et montre le résultat
     });
   }
 

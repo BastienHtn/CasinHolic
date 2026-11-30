@@ -2,7 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import gsap from 'gsap';
 import { SYMBOLS, SYMBOL_IDS, type SymbolId } from '../../../shared/game-data.ts';
 import { sfx } from '../sfx.ts';
-import { EMOJI_FONT, Scene, TITLE_FONT, txt, type Ctx } from './base.ts';
+import { EMOJI_FONT, Scene, TITLE_FONT, avatarHtml, txt, type Ctx } from './base.ts';
 
 const ROW = 130;
 const MID_Y = 435;
@@ -111,7 +111,7 @@ export class SlotsScene extends Scene {
     this.root.addChild(this.coin, this.fx, this.flash);
   }
 
-  private drawMachine() {
+  protected drawMachine() {
     const g = new Graphics();
     g.roundRect(470, 70, 660, 800, 50).fill({ color: '#000', alpha: 0.4 });
     g.roundRect(460, 55, 660, 800, 50).fill('#8b0d2a').stroke({ width: 10, color: '#ffcf4d' });
@@ -137,7 +137,7 @@ export class SlotsScene extends Scene {
     }
   }
 
-  private drawLever() {
+  protected drawLever() {
     const base = new Graphics().roundRect(1120, 400, 60, 90, 14).fill('#5a5a5a').stroke({ width: 4, color: '#ffcf4d' });
     this.root.addChild(base);
     const stick = new Graphics().roundRect(-7, -200, 14, 200, 7).fill('#cfcfcf');
@@ -227,7 +227,7 @@ export class SlotsScene extends Scene {
     this.teasing = false;
   }
 
-  private celebrate(r: any) {
+  protected celebrate(r: any) {
     if (!r) return;
     this.payline.alpha = 1;
     const mids = this.reels.map((x) => x.middle());
@@ -235,7 +235,7 @@ export class SlotsScene extends Scene {
       sfx.bigWin();
       this.bulbSpeed = 25;
       this.fx.burst(800, MID_Y, { count: 250, speed: [500, 1400], life: [1.8, 3.2] });
-      this.fx.burst(800, 300, { count: 40, shape: 'glyph', glyphs: ['💰', '🪙', '🍾'], size: [40, 70], speed: [400, 1000] });
+      this.fx.burst(800, 300, { count: 40, shape: 'glyph', glyphs: ['💰', '💎', '🍾'], size: [40, 70], speed: [400, 1000] });
       mids.forEach((m) => gsap.to(m.scale, { x: 1.3, y: 1.3, duration: 0.25, yoyo: true, repeat: 7 }));
     } else if (r.kind === 'triple') {
       sfx.win();
@@ -253,7 +253,7 @@ export class SlotsScene extends Scene {
     } else sfx.thunk();
   }
 
-  private flipCoin(face: number) {
+  protected flipCoin(face: number) {
     this.doubleKey = `d${this.resultKey.slice(1)}`;
     this.coin.removeChildren().forEach((c) => c.destroy());
     const dim = new Graphics().rect(-800, -MID_Y, 1600, 900).fill({ color: '#000', alpha: 0.55 });
@@ -283,7 +283,7 @@ export class SlotsScene extends Scene {
     void face;
   }
 
-  private showCoinFace(face: number) {
+  protected showCoinFace(face: number) {
     const label = (this.coin as any).label as Text | undefined;
     if (!label) return;
     gsap.killTweensOf((this.coin as any).disc.scale);
@@ -308,7 +308,7 @@ export class SlotsScene extends Scene {
         .map(([id]) => {
           const p = this.ctx.player(id);
           const ok = g.voteResults[id];
-          return p ? `<span title="${p.name}" style="${ok === false ? 'opacity:.35' : ''}">${p.avatar}${ok === true ? '✅' : ''}</span>` : '';
+          return p ? `<span title="${p.name}" style="${ok === false ? 'opacity:.35' : ''}">${avatarHtml(p.avatar, p.color, 30)}${ok === true ? '✅' : ''}</span>` : '';
         })
         .join('');
     const ranking = [...g.order]
@@ -329,7 +329,7 @@ export class SlotsScene extends Scene {
     this.hud.innerHTML = `
       <div class="hud-box" style="left:30px;top:40px;width:400px;text-align:center">
         <div class="hud-sub">TOUR ${Math.min(g.round, g.rounds)} / ${g.rounds}</div>
-        <div style="font-size:90px;line-height:1.1">${active?.avatar ?? ''}</div>
+        <div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 110) : ''}</div>
         <div class="hud-title" style="color:${active?.color}">${active ? esc(active.name) : ''}</div>
         <div style="font-size:20px;margin-top:6px">${status}</div>
       </div>

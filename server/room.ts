@@ -1,11 +1,13 @@
 import type { Server } from 'socket.io';
-import { AVATARS, COLORS, DEFAULT_ROUNDS, EVENTS, GAME_INFO, INTENSITIES, RECEIVE_CAP, type EventId, type GameId } from '../shared/game-data.ts';
+import { COLORS, DEFAULT_ROUNDS, EVENTS, GAME_INFO, INTENSITIES, RECEIVE_CAP, type EventId, type GameId } from '../shared/game-data.ts';
 import { pick, randInt, shuffle, token } from './util.ts';
+import { AVATAR_IDS, isAvatarId } from '../shared/avatars.ts';
 import type { Game } from './games/game.ts';
 import { RouletteGame } from './games/roulette.ts';
 import { SlotsGame } from './games/slots.ts';
 import { BouchonGame } from './games/bouchon.ts';
 import { CourseGame } from './games/course.ts';
+import { BlackjackGame } from './games/blackjack.ts';
 
 export interface Stats { staked: number; drunk: number; given: number; received: number; culsecReceived: number; culsecGiven: number; bestGain: number; wins: number }
 
@@ -54,6 +56,7 @@ export class Room {
       { game: 'roulette' as GameId, rounds: DEFAULT_ROUNDS.roulette, enabled: true },
       { game: 'bouchon' as GameId, rounds: DEFAULT_ROUNDS.bouchon, enabled: true },
       { game: 'course' as GameId, rounds: DEFAULT_ROUNDS.course, enabled: true },
+      { game: 'blackjack' as GameId, rounds: DEFAULT_ROUNDS.blackjack, enabled: true },
       { game: 'slots' as GameId, rounds: DEFAULT_ROUNDS.slots, enabled: true },
     ],
     events: true,
@@ -70,6 +73,10 @@ export class Room {
   private timerFn: (() => void) | null = null;
   private timerSkippable = false;
   lastActivity = Date.now();
+  /** Joueurs prêts pendant l'explication des règles (le jeu démarre quand tout le monde l'est). */
+  ready = new Set<string>();
+  /** Photos d'avatar (JPEG) servies par /avatar/:code/:id */
+  photos = new Map<string, { buf: Buffer; v: number }>();
 
   constructor(code: string, private io: Server) {
     this.code = code;
@@ -120,7 +127,7 @@ export class Room {
       id: token().slice(0, 8),
       token: token(),
       name: name.trim().slice(0, 14) || 'Anonyme',
-      avatar: AVATARS.includes(avatar) ? avatar : pick(AVATARS),
+      avatar: isAvatarId(avatar) ? avatar : pick(AVATAR_IDS),
       color: COLORS.find((c) => !usedColors.has(c)) ?? pick(COLORS),
       socketId,
       connected: true,
@@ -133,8 +140,27 @@ export class Room {
       stats: newStats(),
     };
     this.players.push(p);
-    this.toast(`${p.avatar} ${p.name} s'installe à la table`);
+    this.toast(`${p.name} s'installe à la table`);
     return p;
+  }
+
+  /** Enregistre une photo (data URL JPEG déjà recadrée/réduite par le téléphone). */
+  setPhoto(p: Player, dataUrl: unknown) {
+    if (typeof dataUrl !== 'string') return false;
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+    if (!m || m[2].length > 400_000) return false;
+    const prev = this.photos.get(p.id);
+    const v = (prev?.v ?? 0) + 1;
+    this.photos.set(p.id, { buf: Buffer.from(m[2], 'base64'), v });
+    p.avatar = `photo:/avatar/${this.code}/${p.id}?v=${v}`;
+    return true;
+  }
+
+  setAvatar(p: Player, avatar: unknown) {
+    if (typeof avatar === 'string' && isAvatarId(avatar)) {
+      p.avatar = avatar;
+      this.photos.delete(p.id);
+    }
   }
 
   // ------------------------------------------------------------ comptabilité des gorgées
@@ -193,12 +219,24 @@ export class Room {
     this.gainMult = this.nextGainMult;
     this.nextGainMult = 1;
     this.mode = 'intro';
-    this.after(4500, () => this.startGame(), true);
+    this.ready.clear();
+    // Le jeu démarre dès que tous les joueurs connectés sont prêts ; l'hôte peut forcer avec ⏩.
+    // Filet de sécurité : départ automatique au bout de 2 minutes.
+    this.after(120_000, () => this.startGame(), true);
+  }
+
+  checkReady() {
+    if (this.mode !== 'intro') return;
+    const act = this.active;
+    if (act.length && act.every((p) => this.ready.has(p.id))) {
+      this.clearTimer();
+      this.startGame();
+    }
   }
 
   private startGame() {
     const t = this.plan[this.tableIndex];
-    const ctor = { roulette: RouletteGame, slots: SlotsGame, bouchon: BouchonGame, course: CourseGame }[t.game];
+    const ctor = { roulette: RouletteGame, slots: SlotsGame, bouchon: BouchonGame, course: CourseGame, blackjack: BlackjackGame }[t.game];
     this.game = new ctor(this, t.rounds);
     this.mode = 'game';
     this.game.start();
@@ -438,10 +476,17 @@ export class Room {
     if (type === 'drank') {
       if (p.toDrink > 0 || p.culSecToDrink > 0) {
         const parts = [p.toDrink ? `${p.toDrink} gorgée${p.toDrink > 1 ? 's' : ''}` : '', p.culSecToDrink ? `${p.culSecToDrink} cul${p.culSecToDrink > 1 ? 's' : ''} sec` : ''].filter(Boolean);
-        this.toast(`✅ ${p.avatar} ${p.name} a bu ${parts.join(' + ')}`);
+        this.toast(`✅ ${p.name} a bu ${parts.join(' + ')}`);
         p.toDrink = 0;
         p.culSecToDrink = 0;
       }
+    } else if (type === 'ready' && this.mode === 'intro') {
+      if (data?.ready === false) this.ready.delete(p.id);
+      else this.ready.add(p.id);
+      this.checkReady();
+    } else if (type === 'avatar') {
+      if (data?.photo) this.setPhoto(p, data.photo);
+      else this.setAvatar(p, data?.avatar);
     } else if (type.startsWith('dist:')) this.distAction(p, type, data);
     else if (this.mode === 'game' && this.game) this.game.action(p, type, data);
     this.sync();
@@ -519,6 +564,7 @@ export class Room {
       game: this.game && (this.mode === 'game' || this.mode === 'distribution' || this.mode === 'tableEnd') ? { id: this.game.id, ...this.game.hostView() } : null,
       dist: this.distView(), event: this.event ? { ...this.event, ...EVENTS[this.event.id] } : null,
       final: this.finalView(), intensityMult: this.intensity,
+      ready: this.mode === 'intro' ? [...this.ready] : [],
     };
   }
 
@@ -531,6 +577,7 @@ export class Room {
       game: this.game && this.mode === 'game' ? { id: this.game.id, ...this.game.playerView(p) } : null,
       dist: this.distView(p.id), event: this.event ? { ...this.event, ...EVENTS[this.event.id] } : null,
       final: this.finalView(),
+      ready: this.mode === 'intro' ? [...this.ready] : [],
     };
   }
 

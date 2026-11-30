@@ -1,5 +1,7 @@
 import { Container, Text, type TextStyleOptions } from 'pixi.js';
 import { Particles } from '../particles.ts';
+import { avatarHtml } from '../../../shared/avatars.ts';
+export { avatarHtml };
 
 export const W = 1600;
 export const H = 900;
@@ -42,7 +44,7 @@ export abstract class Scene {
 
   playerTag(id: string) {
     const p = this.ctx.player(id);
-    return p ? `<span style="color:${p.color}">${p.avatar} ${esc(p.name)}</span>` : '?';
+    return p ? `<span style="color:${p.color};display:inline-flex;align-items:center;gap:6px">${avatarHtml(p.avatar, p.color, 26)} ${esc(p.name)}</span>` : '?';
   }
 
   destroy() {

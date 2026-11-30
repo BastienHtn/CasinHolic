@@ -75,14 +75,50 @@ tourne autour de 30 gorgées (mesuré avec `npm run bots`).
 ```
 server/            Node + Socket.IO, fait autorité (tirages crypto, règles, minuteurs)
   room.ts          salon, joueurs, déroulé de la soirée, distribution, événements, stats
-  games/*.ts       roulette, slots, bouchon, course (une machine à états chacun)
+  games/*.ts       roulette, slots, bouchon, course, blackjack (une machine à états chacun)
 shared/            données communes (roue, paris, symboles, chevaux, événements)
 client/host/       écran TV : PixiJS (WebGL) + GSAP + sons synthétisés WebAudio
-  scenes/*.ts      une scène Pixi par jeu (scène virtuelle 1600×900 mise à l'échelle)
+  scenes/*.ts      une scène Pixi par jeu (scène virtuelle 1600×900 mise à l'échelle) : rendu 2D
+  three/*.ts       rendu 3D low-poly (Three.js) : roulette, course, bouteille, machine à sous, table de black jack
 client/controller/ interface téléphone (DOM léger, vibrations, Wake Lock)
 client/shared/logo.ts logo animé (machine à sous bière / vin / soda)
+client/shared/rules.ts règles illustrées des mini-jeux (TV + téléphone)
+shared/avatars.ts  les 10 avatars SVG + pastille ronde (photo ou personnage)
 scripts/simulate.ts bots de test
 ```
+
+### Le Black Jack
+
+Mise 1 à 3 gorgées, 2 cartes chacun (la banque en cache une), puis chacun son tour sur son téléphone :
+**CARTE**, **STOP** ou **DOUBLER** (avec 2 cartes : mise ×2, une seule carte). La banque retourne sa carte et tire
+jusqu'à 17. Plus proche de 21 que la banque (ou banque qui saute) = tu distribues ta mise ; **Black Jack**
+(As + 10/figure d'entrée) = tu distribues ta mise ×2 ; égalité = rien ; perdu ou plus de 21 = tu bois ta mise.
+Règles dans shared/blackjack.ts (BJ_PAY, DEALER_STANDS). Avec 2 mains par défaut, la table ajoute
+environ 3 à 4 gorgées au plus gros buveur de la soirée.
+
+### Avant chaque mini-jeu
+
+La TV fait défiler les règles en images (une diapo toutes les 7 s, en boucle) et chaque téléphone affiche
+un résumé avec un gros bouton **JE SUIS PRÊT**. Le jeu démarre dès que tous les joueurs connectés sont prêts,
+même si l'explication n'est pas finie. L'hôte peut forcer le départ avec ⏩ ; départ automatique au bout de 2 min.
+
+### Avatars et QR code
+
+Chaque joueur choisit un des 10 personnages (5 en smoking, 5 en tenue de soirée, visages « statuette dorée »
+neutres) ou prend une photo : le téléphone la recadre en carré 256 px, le serveur la garde en mémoire et la sert
+sur /avatar/CODE/ID. Pendant toute la soirée, un QR code reste en bas de la barre latérale de la TV (touche-le
+pour l'agrandir) : un joueur peut rejoindre en cours de route.
+
+### Rendu 3D / 2D
+
+L'écran TV démarre en **3D low-poly** (Three.js). Le bouton **3D / 2D** de la barre du haut bascule à tout
+moment vers la version 2D d'origine (PixiJS), par exemple si la machine qui affiche la TV rame ; le choix est
+mémorisé. On peut aussi forcer le mode dans l'adresse : `/?rendu=2d` ou `/?rendu=3d`. Sans WebGL, la 2D est
+utilisée automatiquement.
+
+Chaque scène 3D hérite de la scène 2D correspondante : toute la logique (tirages, trajectoire de la bille,
+bandes des rouleaux, progression des chevaux, tremblement de la bouteille), les sons et le HUD sont partagés.
+La 3D ne fait que redessiner les objets à partir de ces valeurs, donc les deux rendus restent synchronisés.
 
 Principe clé : le serveur tire le résultat **avant** l'animation et l'envoie à la TV seule. Les téléphones ne
 le reçoivent qu'une fois l'animation terminée, pour ne pas gâcher le suspense.

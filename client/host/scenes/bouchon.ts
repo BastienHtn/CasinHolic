@@ -49,7 +49,7 @@ export class BouchonScene extends Scene {
     this.root.addChild(this.fx, this.floaters, this.multText, this.sub, this.flash);
   }
 
-  private drawBottle() {
+  protected drawBottle() {
     const g = new Graphics();
     g.ellipse(0, 268, 140, 22).fill({ color: '#000', alpha: 0.4 });
     g.moveTo(-110, 20).bezierCurveTo(-110, -110, -36, -120, -36, -200).lineTo(36, -200).bezierCurveTo(36, -120, 110, -110, 110, 20).closePath().fill('#14532d');
@@ -132,7 +132,7 @@ export class BouchonScene extends Scene {
     const p = this.ctx.player(id);
     if (!p) return;
     sfx.coin();
-    const t = txt(`${p.avatar} ${p.name} ×${m.toFixed(2)}`, { fontFamily: TITLE_FONT, fontSize: 30, fill: p.color, stroke: { color: '#000', width: 6 } });
+    const t = txt(`${p.name} ×${m.toFixed(2)}`, { fontFamily: TITLE_FONT, fontSize: 30, fill: p.color, stroke: { color: '#000', width: 6 } });
     const x = 330 + Math.random() * 200 + (Math.random() < 0.5 ? 0 : 640);
     t.position.set(x, 560);
     this.floaters.addChild(t);

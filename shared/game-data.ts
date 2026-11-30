@@ -1,15 +1,16 @@
 // Données de jeu partagées entre serveur, écran TV et téléphones.
 
-export type GameId = 'roulette' | 'slots' | 'bouchon' | 'course';
+export type GameId = 'roulette' | 'slots' | 'bouchon' | 'course' | 'blackjack';
 
 export const GAME_INFO: Record<GameId, { name: string; icon: string; tagline: string; unit: string }> = {
   roulette: { name: 'La Roulette', icon: '🎡', tagline: 'Misez vos gorgées, la bille décide.', unit: 'tours de roue' },
   slots: { name: 'La Machine à sous', icon: '🎰', tagline: 'Chacun son tour, remplis ta cagnotte.', unit: 'tours par joueur' },
   bouchon: { name: 'Le Bouchon', icon: '🍾', tagline: 'Garde le pouce appuyé… lâche avant que ça saute !', unit: 'bouteilles' },
   course: { name: 'La Course', icon: '🏇', tagline: 'Pariez sur le bon canasson.', unit: 'courses' },
+  blackjack: { name: 'Le Black Jack', icon: '🃏', tagline: 'Approche-toi de 21 sans sauter… et bats la banque.', unit: 'mains' },
 };
 
-export const DEFAULT_ROUNDS: Record<GameId, number> = { roulette: 3, slots: 4, bouchon: 2, course: 2 };
+export const DEFAULT_ROUNDS: Record<GameId, number> = { roulette: 3, slots: 4, bouchon: 2, course: 2, blackjack: 2 };
 
 /** Plafonds de mise (en gorgées). Calibrés pour qu'une soirée par défaut tourne autour de 30 gorgées max par joueur. */
 export const LIMITS = {
@@ -17,6 +18,7 @@ export const LIMITS = {
   rouletteTotal: 3, // total par tour
   bouchonBet: 2,
   courseBet: 3,
+  blackjackBet: 3,
   daredevilBonus: 1,
 };
 

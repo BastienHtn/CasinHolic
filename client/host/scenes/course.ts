@@ -2,7 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import gsap from 'gsap';
 import { HORSES, payoutLabel } from '../../../shared/game-data.ts';
 import { sfx } from '../sfx.ts';
-import { EMOJI_FONT, Scene, TITLE_FONT, esc, lerp, txt, type Ctx } from './base.ts';
+import { EMOJI_FONT, Scene, TITLE_FONT, avatarHtml, esc, lerp, txt, type Ctx } from './base.ts';
 
 const LANE_TOP = 170;
 const LANE_H = 100;
@@ -53,7 +53,7 @@ export class CourseScene extends Scene {
     this.root.addChild(this.fx, this.center, this.flash);
   }
 
-  private drawTrack() {
+  protected drawTrack() {
     const g = new Graphics();
     g.roundRect(330, LANE_TOP - 30, 1250, LANE_H * 6 + 60, 30).fill('#c98b4b');
     for (let i = 0; i < 6; i++) g.rect(340, LANE_TOP + i * LANE_H, 1230, LANE_H).fill(i % 2 ? '#b97a3d' : '#c4864a');
@@ -120,7 +120,7 @@ export class CourseScene extends Scene {
   private renderHud(s: any) {
     const g = s.game;
     const bettors: Record<number, string[]> = {};
-    for (const b of g.bets) (bettors[b.horse] ??= []).push(`<span title="${esc(this.ctx.player(b.pid)?.name ?? '')}">${this.ctx.player(b.pid)?.avatar ?? ''}<sub>${b.amount}</sub></span>`);
+    for (const b of g.bets) (bettors[b.horse] ??= []).push(`<span title="${esc(this.ctx.player(b.pid)?.name ?? '')}">${avatarHtml(this.ctx.player(b.pid)?.avatar, this.ctx.player(b.pid)?.color, 22)}<sub>${b.amount}</sub></span>`);
     const lanes = HORSES.map((h, i) => {
       const o = g.odds[i];
       const pay = payoutLabel(o.payout);

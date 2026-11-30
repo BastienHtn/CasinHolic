@@ -73,7 +73,7 @@ export class RouletteScene extends Scene {
   }
 
   // ------------------------------------------------------------ dessin
-  private drawBowl() {
+  protected drawBowl() {
     const g = new Graphics();
     g.circle(CX, CY + 14, R_OUT + 10).fill({ color: '#000', alpha: 0.45 });
     g.circle(CX, CY, R_OUT).fill('#5b2a0e').stroke({ width: 8, color: '#d4a640' });
@@ -90,7 +90,7 @@ export class RouletteScene extends Scene {
     this.root.addChild(g);
   }
 
-  private drawWheel() {
+  protected drawWheel() {
     const g = new Graphics();
     g.circle(0, 0, R_POCKET_OUT + 8).fill('#c9a13b');
     WHEEL_ORDER.forEach((n, i) => {
@@ -134,7 +134,7 @@ export class RouletteScene extends Scene {
     this.root.addChild(this.wheel);
   }
 
-  private drawBall() {
+  protected drawBall() {
     const g = new Graphics();
     g.circle(3, 4, 12).fill({ color: '#000', alpha: 0.4 });
     g.circle(0, 0, 12).fill('#f4f4f4');

@@ -7,6 +7,7 @@ const URL = process.env.URL ?? 'http://localhost:3001';
 const N = Number(process.argv[2] ?? 4);
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const READY_DELAY = () => (JOIN ? 3000 + Math.random() * 9000 : 200);
 const log = (...a: any[]) => console.log(new Date().toISOString().slice(14, 19), ...a);
 
 const joinIdx = process.argv.indexOf('--join');
@@ -52,15 +53,21 @@ function bot(name: string, code: string) {
   const act = (type: string, data: any = {}) => s.emit('player:action', { type, data });
   let busy = false;
   let releaseAt = 0;
-  const av = ['🤖', '👾', '🦾', '🛸', '🎃', '🧟', '🐞', '🦕'][Math.floor(Math.random() * 8)];
+  const av = ['m1', 'm2', 'm3', 'm4', 'm5', 'f1', 'f2', 'f3', 'f4', 'f5'][Math.floor(Math.random() * 10)];
   s.on('connect', () => s.emit('player:join', { code, name, avatar: av }, (r: any) => r.ok || log('join error', r)));
-  s.on('state', async (st: any) => {
+  let latest: any = null;
+  const onState = async (st: any) => {
+    latest = st;
     if (st.me.toDrink || st.me.culSecToDrink) if (Math.random() < 0.15) setTimeout(() => act('drank'), 3000 + Math.random() * 6000);
     if (busy) return;
+    latest = null;
     busy = true;
     await wait(100 + Math.random() * 400);
     const g = st.game;
-    if (st.mode === 'distribution' && st.dist?.me && !st.dist.me.done && st.dist.phase === 'choose') {
+    if (st.mode === 'intro' && !st.ready?.includes(st.me.id)) {
+      await wait(READY_DELAY());
+      act('ready');
+    } else if (st.mode === 'distribution' && st.dist?.me && !st.dist.me.done && st.dist.phase === 'choose') {
       const t = pick(st.dist.me.targets as any[]);
       if (t && st.dist.me.remaining > 0) act('dist:add', { target: t.id, delta: 1 });
       if (st.dist.me.remainingCulsec > 0) act('dist:add', { target: t.id, delta: 1, culsec: true });
@@ -90,13 +97,27 @@ function bot(name: string, code: string) {
           }, releaseAt - Date.now());
         }
       }
+      if (g.id === 'blackjack') {
+        if (g.phase === 'bet' && !g.locked) {
+          act('bj:bet', { amount: 1 + Math.floor(Math.random() * 3) });
+          act('bj:lock');
+        }
+        if (g.phase === 'turn' && g.isActive) {
+          await wait(JOIN ? 1200 + Math.random() * 1500 : 100);
+          const t = g.hand?.total ?? 21;
+          if (g.canDouble && (t === 10 || t === 11) && Math.random() < 0.6) act('bj:double');
+          else act(t < 16 || (t < 18 && Math.random() < 0.3) ? 'bj:hit' : 'bj:stand');
+        }
+      }
       if (g.id === 'course' && g.phase === 'bet' && !g.locked) {
         act('course:bet', { horse: Math.floor(Math.random() * 6), amount: 1 + Math.floor(Math.random() * 5) });
         act('course:lock');
       }
     }
     busy = false;
-  });
+    if (latest) onState(latest);
+  };
+  s.on('state', onState);
   s.on('fx', () => {});
 }
 
@@ -105,6 +126,11 @@ if (!JOIN) host.emit('host:create', {}, async (r: any) => {
   for (let i = 0; i < N; i++) bot(`Bot${i + 1}`, r.code);
   await wait(1500);
   if (process.argv.includes('--quick')) host.emit('host:action', { type: 'host:settings', data: { tables: [{ game: 'slots', rounds: 2, enabled: true }] } });
+  const only = process.argv.indexOf('--only');
+  if (only > 0) {
+    const games = ['roulette', 'bouchon', 'course', 'blackjack', 'slots'];
+    host.emit('host:action', { type: 'host:settings', data: { tables: games.map((g) => ({ game: g, rounds: 2, enabled: g === process.argv[only + 1] })) } });
+  }
   await wait(300);
   host.emit('host:action', { type: 'host:start' });
   // on accélère les écrans d'intro / fin de table
