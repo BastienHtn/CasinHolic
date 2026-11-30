@@ -1,8 +1,30 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import type { Plugin } from 'vite';
+
+/** En dev uniquement : la page /trailer/ peut déposer la vidéo enregistrée dans trailer-video/. */
+const saveTrailer = (): Plugin => ({
+  name: 'save-trailer',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/__save-trailer', (req, res) => {
+      const ext = new URL(req.url ?? '', 'http://x').searchParams.get('ext') === 'mp4' ? 'mp4' : 'webm';
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        const dir = resolve(import.meta.dirname, 'trailer-video');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(resolve(dir, `casinholic-trailer.${ext}`), Buffer.concat(chunks));
+        res.end('ok');
+      });
+    });
+  },
+});
 
 export default defineConfig({
   root: 'client',
+  plugins: [saveTrailer()],
   publicDir: false,
   server: {
     port: 5173,
@@ -18,6 +40,7 @@ export default defineConfig({
       input: {
         host: resolve(import.meta.dirname, 'client/index.html'),
         play: resolve(import.meta.dirname, 'client/play/index.html'),
+        trailer: resolve(import.meta.dirname, 'client/trailer/index.html'),
       },
     },
   },

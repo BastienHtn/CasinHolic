@@ -163,3 +163,9 @@ export const sfx = {
     };
   },
 };
+
+/** Accès au contexte audio et au bus principal (utilisé par la page trailer pour enregistrer le son). */
+export function audioTap() {
+  unlockAudio();
+  return { ctx: ctx!, master: master! };
+}

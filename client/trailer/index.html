@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Casinholic – Trailer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600;700&family=Limelight&family=Righteous&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #050203; overflow: hidden; font-family: 'Josefin Sans', sans-serif; color: #f6ecd8; }
+      #wrap { position: fixed; inset: 0; display: grid; place-items: center; }
+      #out { width: min(100vw, 177.78vh); height: auto; aspect-ratio: 16 / 9; background: #000; }
+      #ui { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.6); }
+      #ui.hidden { display: none; }
+      #ui .box { text-align: center; }
+      #ui h1 { font-family: Limelight, serif; color: #e8c56a; font-size: 56px; margin: 0 0 20px; }
+      #ui button { font-family: Righteous, sans-serif; font-size: 26px; padding: 16px 34px; border-radius: 16px; border: 0; margin: 8px; cursor: pointer; background: linear-gradient(180deg, #f9e7ad, #e8c56a 45%, #a87b23); color: #2a1500; }
+      #ui button.alt { background: rgba(255,255,255,.12); color: #f6ecd8; }
+      #ui p { color: #b7c4b5; }
+      #dl { margin-top: 14px; display: block; color: #e8c56a; font-size: 20px; }
+    </style>
+  </head>
+  <body>
+    <div id="wrap"><canvas id="out"></canvas></div>
+    <div id="ui">
+      <div class="box">
+        <h1>Casinholic – Trailer</h1>
+        <button id="play">▶ Lancer le trailer</button>
+        <button id="rec" class="alt">⏺ Lancer et enregistrer la vidéo</button>
+        <p>30 secondes · son activé</p>
+        <a id="dl" hidden></a>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
