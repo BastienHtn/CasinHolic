@@ -4,6 +4,7 @@ import { clampInt, type Game, type Player, type Room } from './game.ts';
 
 /** Vitesse de montée du multiplicateur : m(t) = e^(K·t), t en secondes. ×2 vers 5 s, ×3 vers 7,8 s. */
 export const BOUCHON_K = 0.14;
+const CRASH_SCALE = 1.15;
 export const multAt = (ms: number) => Math.floor(Math.exp((BOUCHON_K * ms) / 1000) * 100) / 100;
 
 export class BouchonGame implements Game {
@@ -41,7 +42,7 @@ export class BouchonGame implements Game {
     this.noThumb = [];
     this.daredevil = null;
     this.room.active.forEach((p) => (this.bets[p.id] = 1));
-    this.room.after(15000, () => this.ready(), true);
+    this.room.after(25000, () => this.ready(), true);
   }
 
   action(p: Player, type: string, data: any) {
@@ -75,13 +76,16 @@ export class BouchonGame implements Game {
     if (this.phase !== 'bet') return;
     this.phase = 'ready';
     this.room.active.forEach((p) => (this.bets[p.id] ??= 1));
-    this.room.after(4500, () => this.launch());
+    this.room.after(6500, () => this.launch());
   }
 
   private launch() {
     this.phase = 'rising';
     const u = rand();
-    this.crashAt = Math.max(1, Math.min(30, Math.floor((0.96 / (1 - u)) * 100) / 100));
+    // Point d'éclatement « Pareto » : P(dépasser ×m) = CRASH_SCALE / m. Le facteur multiplie toutes les chances
+    // à l'identique (aucune valeur ni aucun joueur favorisé) : chaque stratégie rapporte en moyenne pareil.
+    // 1,15 → 57 % de chances de passer ×2 (contre 48 % avant) et plus d'explosion immédiate sous ×1,15.
+    this.crashAt = Math.max(1, Math.min(30, Math.floor((CRASH_SCALE / (1 - u)) * 100) / 100));
     for (const p of this.room.players) {
       if (!(p.id in this.bets)) continue;
       this.room.stake(p, this.bets[p.id]);

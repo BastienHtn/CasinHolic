@@ -27,7 +27,7 @@ h1, h2, h3 { font-family: var(--title); font-weight: 400; margin: 0; }
 .pill.timer { background: var(--gold); color: #221500; min-width: 42px; text-align: center; }
 .pill.timer.urgent { background: var(--red); color: #fff; animation: pulse .5s infinite; }
 
-main { padding: 16px 14px 120px; max-width: 560px; margin: 0 auto; }
+main { padding: 16px 14px 40px; max-width: 560px; margin: 0 auto; }
 .center { text-align: center; }
 .big-emoji { font-size: 90px; line-height: 1.1; }
 .title { font-family: var(--title); font-size: 30px; color: var(--gold); text-shadow: 0 3px 0 #5c3d08; }
@@ -162,3 +162,11 @@ main { padding: 16px 14px 120px; max-width: 560px; margin: 0 auto; }
 .bj-btns .gold { grid-column: 1 / -1; font-size: 18px; padding: 16px; }
 .bj-hit { background: #3fd68c; color: #032; }
 .bj-stand { background: #e0354f; color: #fff; }
+
+.lever-zone.locked { opacity: .45; filter: grayscale(.8); pointer-events: none; }
+
+/* rappel « à boire » non bloquant, intégré à la barre du haut */
+#bar { flex-wrap: wrap; }
+.drinkrow { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding: 7px 12px; border-radius: 12px; background: rgba(214,40,57,.9); color: #fff; font-size: 15px; text-align: left; animation: drinkglow 1.6s infinite; }
+.drinkrow .ok { background: rgba(255,255,255,.22); padding: 4px 10px; border-radius: 999px; font-weight: 800; white-space: nowrap; }
+@keyframes drinkglow { 50% { box-shadow: 0 0 14px rgba(255,90,110,.8); } }

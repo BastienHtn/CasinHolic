@@ -36,7 +36,7 @@ export class RouletteGame implements Game {
     this.autoBets.clear();
     this.outcomes.clear();
     this.result = -1;
-    this.room.after(25000, () => this.lock(), true);
+    this.room.after(35000, () => this.lock(), true);
   }
 
   total(id: string) {

@@ -320,7 +320,10 @@ export class SlotsScene extends Scene {
       })
       .join('');
     let status = '';
-    if (g.phase === 'turn') status = 'Tire le levier sur ton téléphone !';
+    if (g.phase === 'turn') {
+      const wait = (g.waitingVotes ?? []).map((id: string) => this.ctx.player(id)?.name).filter(Boolean);
+      status = wait.length ? `🔒 On attend les paris de ${esc(wait.join(', '))}` : 'Tire le levier sur ton téléphone !';
+    }
     if (g.phase === 'spin') status = 'Ça tourne…';
     if (g.phase === 'result' && g.doubleOffered) status = 'Encaisser ou QUITTE OU DOUBLE ?';
     if (g.phase === 'double') status = 'Quitte ou double…';

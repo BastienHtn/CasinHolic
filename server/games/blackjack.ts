@@ -48,7 +48,7 @@ export class BlackjackGame implements Game {
     this.outcome = {};
     // sabot de 2 jeux, rebattu à chaque main
     this.shoe = shuffle([0, 1].flatMap(() => SUITS.flatMap((s) => RANKS.map((r) => ({ r, s })))));
-    this.room.after(20000, () => this.deal(), true);
+    this.room.after(30000, () => this.deal(), true);
   }
 
   private draw() {
@@ -108,7 +108,7 @@ export class BlackjackGame implements Game {
       this.room.fx(p, 'lose');
       this.room.toast(`💥 ${p?.name} saute avec ${handValue(h.cards).total} !`);
     }
-    if (h.status === 'play') this.room.after(15000, () => this.stand(h), true);
+    if (h.status === 'play') this.room.after(20000, () => this.stand(h), true);
     else this.room.after(h.status === 'bust' ? 1400 : 700, () => this.nextTurn());
   }
 
@@ -142,7 +142,7 @@ export class BlackjackGame implements Game {
     const p = this.room.player(h.pid);
     this.phase = 'turn';
     this.room.fx(p, 'buzz', { pattern: [60, 60, 60] });
-    this.room.after(p?.connected ? 15000 : 1200, () => this.stand(h), true);
+    this.room.after(p?.connected ? 20000 : 1200, () => this.stand(h), true);
   }
 
   private dealerPlays() {

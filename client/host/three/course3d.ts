@@ -21,6 +21,8 @@ class Horse3D {
   tail: THREE.Mesh;
   jockey = new THREE.Group();
   phase = Math.random() * 10;
+  gait = Math.random() * 10; // phase du galop, intégrée image par image (pas de saut quand la vitesse change)
+  s = 0; // vitesse lissée
 
   constructor(i: number) {
     const coat = mat(COATS[i % COATS.length]);
@@ -113,10 +115,13 @@ class Horse3D {
   }
 
   /** speed : 0 = au repos, ~1 = plein galop. */
-  animate(t: number, speed: number) {
-    const s = Math.min(1.2, speed);
-    const w = t * (6 + s * 10) + this.phase;
-    const amp = 0.08 + s * 0.65;
+  animate(dt: number, speed: number) {
+    // vitesse lissée + fréquence intégrée : les pattes ne « tremblent » plus quand la vitesse varie
+    this.s += (Math.min(1.1, speed) - this.s) * Math.min(1, dt * 2.5);
+    const s = this.s;
+    this.gait += dt * (5 + s * 8);
+    const w = this.gait;
+    const amp = 0.06 + s * 0.5;
     const [fl, fr, bl, br] = this.legs;
     fl.rotation.z = Math.sin(w) * amp;
     fr.rotation.z = Math.sin(w + 0.5) * amp;
@@ -354,11 +359,11 @@ export class Course3DScene extends CourseScene {
       const p = this.progress[i];
       const v = Math.max(0, p - this.prev[i]) / Math.max(dt, 0.001);
       this.prev[i] = p;
-      this.spd[i] += (Math.min(1.2, v * 10) - this.spd[i]) * Math.min(1, dt * 6);
+      this.spd[i] += (Math.min(1.2, v * 10) - this.spd[i]) * Math.min(1, dt * 3);
       const h = this.h3[i];
       const x = X0 + p * LEN;
       h.g.position.x = x;
-      h.animate(t, this.race ? (p >= 1.05 ? this.spd[i] * 0.5 : this.spd[i]) : 0.05);
+      h.animate(dt, this.race ? (p >= 1.05 ? this.spd[i] * 0.5 : this.spd[i]) : 0.05);
       lead = Math.max(lead, x);
       sum += x;
       if (this.race && this.spd[i] > 0.2 && Math.random() < dt * 30) {

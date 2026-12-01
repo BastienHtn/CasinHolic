@@ -71,7 +71,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '👍',
       title: 'Les autres parient',
-      short: 'Pendant le tour d’un joueur, les autres votent 👍 il gagne / 👎 il perd. Mauvais pari = 1 gorgée.',
+      short: 'Pendant le tour d’un joueur, les autres votent 👍 il gagne / 👎 il perd : le levier reste bloqué tant que tout le monde n’a pas voté. Mauvais pari = 1 gorgée.',
       visual: `<div class="rv">${phone('<div class="rv-vote"><span class="up">👍</span><span class="down">👎</span></div>')}${arrow()}${col(win('Bon pari :<br>rien à boire'), lose('Mauvais pari :<br>tu bois 1 🍺'))}</div>`,
     },
     {

@@ -54,15 +54,33 @@ export class SlotsGame implements Game {
     this.coin = null;
     this.doubleOffered = false;
     this.room.fx(p, 'buzz', { pattern: [100, 60, 100] });
-    // un joueur déconnecté tire automatiquement
-    this.room.after(p.connected ? 15000 : 1500, () => this.pull(), true);
+    // Le levier reste bloqué tant que les autres n'ont pas parié (il gagne / il perd).
+    // Filet de sécurité : au bout de 40 s on tire quand même (l'hôte peut aussi passer avec ⏩).
+    if (!p.connected) this.room.after(1500, () => this.pull(), true);
+    else if (this.allVoted()) this.room.after(20000, () => this.pull(), true);
+    else this.room.after(40000, () => this.pull(), true);
+  }
+
+  /** Joueurs qui doivent encore parier sur le tirage en cours. */
+  waitingVotes() {
+    return this.room.active.filter((x) => x.id !== this.activeId && !this.votes.has(x.id)).map((x) => x.id);
+  }
+  allVoted() {
+    return this.waitingVotes().length === 0;
   }
 
   action(p: Player, type: string, data: any) {
     if (type === 'slots:vote' && this.phase === 'turn' && p.id !== this.activeId && (data.vote === 'win' || data.vote === 'lose')) {
+      const first = !this.votes.has(p.id);
       this.votes.set(p.id, data.vote);
+      // tout le monde a parié : le levier se débloque, le joueur a 15 s pour tirer
+      if (first && this.allVoted()) {
+        const act = this.room.player(this.activeId);
+        this.room.fx(act, 'buzz', { pattern: [60, 40, 60] });
+        this.room.after(act?.connected ? 20000 : 1500, () => this.pull(), true);
+      }
     }
-    if (type === 'slots:pull' && this.phase === 'turn' && p.id === this.activeId) this.pull();
+    if (type === 'slots:pull' && this.phase === 'turn' && p.id === this.activeId && this.allVoted()) this.pull();
     if (type === 'slots:double' && this.phase === 'result' && this.doubleOffered && p.id === this.activeId) {
       if (data.choice) this.doDouble();
       else this.endTurn(800);
@@ -148,7 +166,7 @@ export class SlotsGame implements Game {
     this.room.fx(p, won ? 'win' : r.drink ? 'lose' : 'neutral');
     this.phase = 'result';
     this.doubleOffered = won && r.kind !== 'jackpot' && p.connected;
-    if (this.doubleOffered) this.room.after(9000, () => this.endTurn(0), true);
+    if (this.doubleOffered) this.room.after(12000, () => this.endTurn(0), true);
     else this.endTurn(r.kind === 'jackpot' || r.kind === 'skull' ? 4500 : 2800);
   }
 
@@ -198,6 +216,7 @@ export class SlotsGame implements Game {
       round: Math.floor(this.turn / Math.max(1, this.order.length)) + 1,
       active: this.activeId, cagnotte: this.cagnotte,
       votes: Object.fromEntries(this.votes), voteResults: this.voteResults,
+      waitingVotes: this.phase === 'turn' ? this.waitingVotes() : [],
       reels: showReels ? this.last?.reels : null, tease: showReels ? this.last?.tease : false,
       spinMs: this.spinMs, spinElapsed: this.phase === 'spin' ? Date.now() - this.spinStartedAt : null,
       result: revealed && this.last ? { label: this.last.label, kind: this.last.kind, gain: this.last.gain, drink: this.last.drink, stolenFrom: this.last.stolenFrom } : null,
@@ -211,6 +230,7 @@ export class SlotsGame implements Game {
       phase: v.phase, active: v.active, isActive: p.id === v.active, round: v.round, rounds: this.rounds,
       turn: v.turn, totalTurns: v.totalTurns, myCagnotte: this.cagnotte[p.id] ?? 0,
       myVote: this.votes.get(p.id) ?? null, voteOk: this.voteResults[p.id] ?? null,
+      waitingVotes: v.waitingVotes.length, canPull: v.waitingVotes.length === 0,
       result: v.result, doubleOffered: v.doubleOffered,
       coin: this.phase === 'doubleResult' ? this.coin : null,
       ranking: [...this.order].sort((a, b) => this.cagnotte[b] - this.cagnotte[a]).map((id) => ({ id, c: this.cagnotte[id] })),

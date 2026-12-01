@@ -138,11 +138,13 @@ function renderBar() {
   const t = state.table;
   bar.innerHTML = `<span class="av">${avatarHtml(me.avatar, me.color, 38)}</span><div><div class="nm">${esc(me.name)}</div><div class="sub">${t && state.mode !== 'lobby' ? `${t.icon} ${t.name}` : 'Salon ' + state.code}</div></div>
     <div class="right">${me.shield ? `<span class="pill">🛡️${me.shield}</span>` : ''}${me.immune ? '<span class="pill">👑</span>' : ''}<span class="pill timer hidden" id="tmr"></span></div>`;
+  // Rappel « à boire » : une fine bande collée sous la barre du haut, jamais par-dessus les boutons de jeu.
+  // On peut continuer à jouer normalement et la valider quand on a bu.
+  db.classList.add('hidden');
   const drink = me.toDrink || me.culSecToDrink;
-  db.classList.toggle('hidden', !drink);
   if (drink) {
-    const parts = [me.toDrink ? `${me.toDrink} gorgée${me.toDrink > 1 ? 's' : ''}` : '', me.culSecToDrink ? `${me.culSecToDrink} CUL SEC` : ''].filter(Boolean).join(' + ');
-    db.innerHTML = `<button data-act="drank">🍺 Bois ${parts} — C'est bu ✅</button>`;
+    const parts = [me.toDrink ? `${me.toDrink} gorgée${me.toDrink > 1 ? 's' : ''}` : '', me.culSecToDrink ? `${me.culSecToDrink} cul sec` : ''].filter(Boolean).join(' + ');
+    bar.insertAdjacentHTML('beforeend', `<button class="drinkrow" data-act="drank"><span>🍺 À boire : <b>${parts}</b></span><span class="ok">C’est bu ✓</span></button>`);
   }
   tickTimer();
 }
@@ -401,6 +403,14 @@ function rouletteScreen(g: any): Screen {
 function slotsScreen(g: any): Screen {
   const active = state.players.find((p: any) => p.id === g.active);
   const top = `${header(g, `Tour ${Math.min(g.round, g.rounds)}/${g.rounds}`)}<div class="card center">Ma cagnotte : <b class="title" style="font-size:26px">${g.myCagnotte}</b> 🍺</div>`;
+  if (g.phase === 'turn' && g.isActive && !g.canPull) {
+    return {
+      key: 'sl-wait' + g.turn + g.waitingVotes,
+      html: () => `${top}<div class="center" style="margin-top:20px"><div class="wait-anim">🔒</div><div class="title">Levier bloqué</div>
+        <p>Les autres parient sur ton tirage…<br><b>${g.waitingVotes}</b> joueur${g.waitingVotes > 1 ? 's' : ''} n’${g.waitingVotes > 1 ? 'ont' : 'a'} pas encore voté.</p></div>
+        <div class="lever-zone locked"><div class="lever-knob">🔒</div></div>`,
+    };
+  }
   if (g.phase === 'turn' && g.isActive) {
     return {
       key: 'sl-lever' + g.turn,

@@ -67,7 +67,7 @@ export class CourseGame implements Game {
     this.auto.clear();
     this.race = null;
     this.outcome = {};
-    this.room.after(25000, () => this.lock(), true);
+    this.room.after(35000, () => this.lock(), true);
   }
 
   action(p: Player, type: string, data: any) {
