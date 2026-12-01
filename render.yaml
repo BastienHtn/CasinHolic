@@ -3,6 +3,7 @@ services:
   - type: web
     name: casinholic
     runtime: node
+    region: frankfurt # Europe (Allemagne) : la plus proche de la France. Valeur par défaut de Render : oregon
     plan: free # passer en "starter" pour éviter la mise en veille après 15 min d'inactivité
     buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
