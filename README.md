@@ -70,6 +70,20 @@ distribution et par joueur, la maison mise 1 gorgée pour qui ne mise pas, bouto
 (Roulette 3 tours, Bouchon 2, Course 2, Machine à sous 4 tours) en intensité *Soirée*, le joueur qui boit le plus
 tourne autour de 30 gorgées (mesuré avec `npm run bots`).
 
+## Appli Android TV
+
+Le dossier `android-tv/` contient une petite appli Android TV qui ouvre l'écran principal
+(https://casinholic.onrender.com/) en plein écran, sans navigateur : bannière dans le lanceur de la TV,
+écran toujours allumé, navigation à la télécommande (flèches + OK), Retour ferme le QR code agrandi
+puis double Retour pour quitter. Les joueurs rejoignent toujours avec leur téléphone via le QR code.
+
+L'APK est compilé par GitHub Actions (`.github/workflows/android-tv.yml`) à chaque modification
+de `android-tv/` et publié dans la release **android-tv** du dépôt. Pour viser une autre adresse :
+onglet Actions → « APK Android TV » → *Run workflow* → champ `url`.
+
+Installation sur la TV : activer les « sources inconnues », puis installer `casinholic-tv.apk`
+(clé USB + gestionnaire de fichiers, appli « Send files to TV », ou `adb install casinholic-tv.apk`).
+
 ## Architecture
 
 ```

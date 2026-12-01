@@ -8,6 +8,19 @@ const saveTrailer = (): Plugin => ({
   name: 'save-trailer',
   apply: 'serve',
   configureServer(server) {
+    // dev uniquement : images générées dans le navigateur pour l'appli Android TV (bannière, icône)
+    server.middlewares.use('/__save-res', (req, res) => {
+      const name = new URL(req.url ?? '', 'http://x').searchParams.get('name') ?? '';
+      if (!/^(drawable|mipmap)-?[a-z]*\/[a-z_]+\.(png|jpg)$/.test(name)) return void res.writeHead(400).end();
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        const file = resolve(import.meta.dirname, 'android-tv/app/src/main/res', name);
+        mkdirSync(resolve(file, '..'), { recursive: true });
+        writeFileSync(file, Buffer.concat(chunks));
+        res.end('ok');
+      });
+    });
     server.middlewares.use('/__save-trailer', (req, res) => {
       const ext = new URL(req.url ?? '', 'http://x').searchParams.get('ext') === 'mp4' ? 'mp4' : 'webm';
       const chunks: Buffer[] = [];

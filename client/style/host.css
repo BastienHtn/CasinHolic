@@ -327,3 +327,7 @@ h1 { font-family: var(--deco); letter-spacing: 1px; }
 .bjo.w { background: rgba(63,214,140,.25); color: #8ff0c0; }
 .bjo.l { background: rgba(224,53,79,.25); color: #ff9aa8; }
 .bj-dealer { position: absolute; transform: translate(-50%, 0); font-family: var(--title); font-size: 20px; letter-spacing: 2px; color: #f3e9c6; background: rgba(0,0,0,.5); padding: 4px 14px; border-radius: 12px; display: flex; align-items: center; gap: 8px; }
+
+/* navigation à la télécommande : focus bien visible */
+button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 18px rgba(232,197,106,.8); }
+.tv-app #fullscreen { display: none; }

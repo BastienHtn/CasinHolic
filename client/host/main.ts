@@ -221,9 +221,10 @@ function renderSidebar() {
           <div class="badges">${badges}</div></div>`;
       })
       .join('') +
-    `<div class="side-qr" id="side-qr-box" title="Agrandir le QR code"><img id="side-qr" alt="QR code" /><div>Rejoindre en cours de route<br><b>${s.code}</b> · touche pour agrandir</div></div>`;
+    `<div class="side-qr" id="side-qr-box" tabindex="0" title="Agrandir le QR code"><img id="side-qr" alt="QR code" /><div>Rejoindre en cours de route<br><b>${s.code}</b> · touche pour agrandir</div></div>`;
   fillSideQr();
   $('#side-qr-box').onclick = showBigQr;
+  $('#side-qr-box').onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && showBigQr();
 }
 
 function renderOverlay() {
@@ -491,6 +492,10 @@ $('#mute').onclick = () => {
 };
 $('#fullscreen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 document.addEventListener('pointerdown', unlockAudio, { once: false });
+// Télécommande (Android TV, clavier) : une touche suffit pour activer le son,
+// et les flèches déplacent le focus entre les boutons (OK / Entrée pour cliquer).
+document.addEventListener('keydown', unlockAudio);
+if (/CasinholicTV/.test(navigator.userAgent)) document.documentElement.classList.add('tv-app');
 
 mountLogo($('#logo'));
 initPixi();

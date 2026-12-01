@@ -1,0 +1,61 @@
+# Compile l'appli Android TV (écran principal de Casinholic dans une WebView plein écran)
+# et publie l'APK dans la release « android-tv » du dépôt.
+name: APK Android TV
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-tv/**'
+      - '.github/workflows/android-tv.yml'
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Adresse de l'écran TV ouverte par l'appli"
+        default: 'https://casinholic.onrender.com/'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Compiler l'APK
+        working-directory: android-tv
+        run: >
+          gradle assembleDebug --no-daemon
+          -PcasinholicUrl="${{ github.event.inputs.url || 'https://casinholic.onrender.com/' }}"
+          -PversionCode=${{ github.run_number }}
+
+      - name: Renommer l'APK
+        run: cp android-tv/app/build/outputs/apk/debug/app-debug.apk casinholic-tv.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: casinholic-tv
+          path: casinholic-tv.apk
+
+      - name: Publier dans la release « android-tv »
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-tv
+          name: Casinholic pour Android TV
+          make_latest: false
+          files: casinholic-tv.apk
+          body: |
+            Appli Android TV de Casinholic : ouvre l'écran principal du jeu en plein écran.
+            Installation : télécharger casinholic-tv.apk puis l'installer sur la TV
+            (clé USB + gestionnaire de fichiers, ou l'appli « Send files to TV », ou `adb install`).
+            Build n°${{ github.run_number }} – adresse : ${{ github.event.inputs.url || 'https://casinholic.onrender.com/' }}

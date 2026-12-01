@@ -3,3 +3,7 @@ dist
 .env
 *.log
 trailer-video
+android-tv/.gradle
+android-tv/build
+android-tv/app/build
+android-tv/local.properties
