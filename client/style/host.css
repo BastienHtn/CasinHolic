@@ -20,12 +20,15 @@
     radial-gradient(ellipse at 45% 35%, #17643f 0%, var(--felt) 45%, var(--felt-dark) 100%);
 }
 * { box-sizing: border-box; }
+html { zoom: var(--z, 1); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #040a06; color: var(--ink); font-family: var(--text); }
 button { font-family: inherit; cursor: pointer; }
 .hidden { display: none !important; }
 
 #app {
-  height: 100vh;
+  height: calc(100vh / var(--z, 1));
+  width: calc(100vw / var(--z, 1));
+  overflow: hidden;
   display: grid;
   grid-template-columns: 1fr 260px;
   grid-template-rows: 64px 1fr;
@@ -106,12 +109,11 @@ h1 { font-family: var(--deco); letter-spacing: 1px; }
 
 /* lobby */
 .lobby-wrap { display: grid; grid-template-columns: 380px 1fr 400px; gap: 28px; width: min(1500px, 96%); align-items: stretch; }
-@media (max-width: 1250px) {
-  .lobby-wrap { grid-template-columns: 1fr 1fr; overflow-y: auto; max-height: 100%; padding: 16px 0; }
-  .lobby-wrap .players-card { grid-column: span 2; order: 3; }
-  .join-card .code { font-size: 56px; }
-  .join-card img { width: 200px; height: 200px; }
-}
+/* écran étroit (largeur utile, réglage A−/A+ compris) : classe posée par main.ts */
+html.narrow .lobby-wrap { grid-template-columns: 1fr 1fr; overflow-y: auto; max-height: 100%; padding: 16px 0; }
+html.narrow .lobby-wrap .players-card { grid-column: span 2; order: 3; }
+html.narrow .join-card .code { font-size: 56px; }
+html.narrow .join-card img { width: 200px; height: 200px; }
 #overlay { overflow-y: auto; }
 .join-card { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .join-card img { width: 260px; height: 260px; border-radius: 16px; background: white; padding: 10px; }
@@ -331,3 +333,8 @@ h1 { font-family: var(--deco); letter-spacing: 1px; }
 /* navigation à la télécommande : focus bien visible */
 button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 18px rgba(232,197,106,.8); }
 .tv-app #fullscreen { display: none; }
+
+/* réglage de la taille d'affichage (projecteurs, TV) */
+.zoom-ctl { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.25); border-radius: 12px; padding: 2px; }
+.zoom-ctl .icon-btn { font-family: var(--title); font-size: 15px; min-width: 40px; }
+#zoom-val { font-family: var(--title); font-size: 13px; color: var(--gold); min-width: 44px; text-align: center; }

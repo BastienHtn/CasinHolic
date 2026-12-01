@@ -77,6 +77,7 @@ async function initPixi() {
   layout();
 }
 function layout() {
+  if (app.renderer) app.resize(); // Pixi ne suit que la fenêtre : on le recale aussi sur la zone de jeu
   const el = $('#stage');
   const w = el.clientWidth;
   const h = el.clientHeight;
@@ -485,6 +486,36 @@ setInterval(() => {
 }, 200);
 
 $('#skip').onclick = () => act('host:skip');
+// ------------------------------------------------------------ taille de l'affichage (A− / A+)
+// Utile sur projecteur ou TV : réduit toute l'interface pour qu'elle tienne à l'écran sans défilement.
+const ZOOM_KEY = 'casinholic-zoom';
+function autoZoom() {
+  // première ouverture : si l'écran est « petit » en pixels CSS (TV 1080p en densité 2 → 960 px), on réduit d'office
+  const w = window.innerWidth;
+  return w >= 1400 ? 1 : Math.max(0.5, Math.round((w / 1500) * 20) / 20);
+}
+let zoom = Number(localStorage.getItem(ZOOM_KEY)) || autoZoom();
+function applyZoom(z: number) {
+  zoom = Math.min(1.5, Math.max(0.4, Math.round(z * 20) / 20));
+  document.documentElement.style.setProperty('--z', String(zoom));
+  $('#zoom-val').textContent = `${Math.round(zoom * 100)}%`;
+  updateNarrow();
+  layout();
+}
+/** Largeur réellement disponible pour l'interface (en tenant compte du réglage de taille). */
+function updateNarrow() {
+  document.documentElement.classList.toggle('narrow', window.innerWidth / zoom < 1250);
+}
+window.addEventListener('resize', updateNarrow);
+applyZoom(zoom);
+$('#zoom-out').onclick = () => {
+  applyZoom(zoom - 0.05);
+  localStorage.setItem(ZOOM_KEY, String(zoom));
+};
+$('#zoom-in').onclick = () => {
+  applyZoom(zoom + 0.05);
+  localStorage.setItem(ZOOM_KEY, String(zoom));
+};
 $('#render-mode').onclick = () => setRenderMode(renderMode === '3d' ? '2d' : '3d');
 $('#mute').onclick = () => {
   unlockAudio();
