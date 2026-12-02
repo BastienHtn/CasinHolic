@@ -69,6 +69,6 @@ export async function cropMedallion(input: Buffer | string, size = 384) {
     .rotate()
     .extract({ left, top, width: side, height: side })
     .resize(size, size)
-    .jpeg({ quality: 84, mozjpeg: true })
+    .jpeg({ quality: 78, mozjpeg: true, progressive: true })
     .toBuffer();
 }

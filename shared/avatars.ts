@@ -132,7 +132,7 @@ export function avatarHtml(avatar: string | undefined, color = '#e8c56a', size =
   let inner = '';
   if (avatar?.startsWith('photo:')) inner = `<img src="${escAttr(avatar.slice(6))}" alt="" draggable="false" />`;
   else if (avatar?.startsWith(DREAM_TEAM_PREFIX) && isDreamTeamFile(avatar.slice(DREAM_TEAM_PREFIX.length)))
-    inner = `<img src="${escAttr(DREAM_TEAM_URL + encodeURIComponent(avatar.slice(DREAM_TEAM_PREFIX.length)))}" alt="" draggable="false" />`;
+    inner = `<img src="${escAttr(DREAM_TEAM_URL + encodeURIComponent(avatar.slice(DREAM_TEAM_PREFIX.length)))}" alt="" draggable="false" loading="lazy" decoding="async" />`;
   else inner = avatarSvg(isAvatarId(avatar ?? '') ? (avatar as AvatarId) : 'm1');
   return `<span class="cz-av ${extraClass}" style="--avc:${escAttr(color)};width:${size}px;height:${size}px">${inner}</span>`;
 }

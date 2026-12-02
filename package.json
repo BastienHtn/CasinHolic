@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n server,vite -c magenta,cyan \"tsx watch server/index.ts --port 3001\" \"vite --host\"",
-    "build": "vite build",
+    "build": "vite build && tsx scripts/avatars.ts",
     "start": "tsx server/index.ts",
     "bots": "tsx scripts/simulate.ts",
     "typecheck": "tsc --noEmit"

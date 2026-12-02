@@ -5,7 +5,7 @@ import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { Room } from './room.ts';
-import { dreamTeamImage, dreamTeamList } from './dreamteam.ts';
+import { dreamTeamImage, dreamTeamList, warmDreamTeam } from './dreamteam.ts';
 import { pick } from './util.ts';
 
 const argPort = process.argv.indexOf("--port");
@@ -35,12 +35,13 @@ app.get('/avatar/:code/:id', (req, res) => {
   res.set('Content-Type', 'image/jpeg').set('Cache-Control', 'public, max-age=86400').send(ph.buf);
 });
 // Avatars « Dream Team » : images du dossier avatars/dream-team/
-// (recadrées sur leur médaillon rond et allégées à la volée, voir avatar-crop.ts)
+// (recadrées sur leur médaillon rond et allégées, voir avatar-crop.ts et dreamteam.ts)
 app.get('/avatars/dream-team/:file', async (req, res) => {
   const img = dreamTeamImage(String(req.params.file));
   if (!img) return res.status(404).end();
   try {
-    res.set('Content-Type', 'image/jpeg').set('Cache-Control', 'public, max-age=3600').send(await img);
+    // le navigateur garde l'image une journée, puis revalide via l'ETag (304 sans renvoyer l'image)
+    res.set('Content-Type', 'image/jpeg').set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800').send(await img);
   } catch {
     res.status(500).end();
   }
@@ -144,4 +145,6 @@ setInterval(() => {
 http.listen(PORT, () => {
   console.log(`🎰 Casinholic – serveur sur http://localhost:${PORT}`);
   console.log(`   IP locales : ${lanIps().join(', ') || 'aucune'}`);
+  // vignettes Dream Team prêtes avant que les joueurs ouvrent la sélection d'avatar
+  setTimeout(() => void warmDreamTeam(), 500);
 });
