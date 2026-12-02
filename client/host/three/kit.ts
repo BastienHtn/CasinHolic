@@ -7,7 +7,7 @@ export function mat(color: THREE.ColorRepresentation, o: Partial<THREE.MeshStand
 }
 export const gold = () => mat(0xe8c56a, { metalness: 0.75, roughness: 0.3, emissive: 0x3a2500, emissiveIntensity: 0.35 });
 
-export function mesh(geo: THREE.BufferGeometry, m: THREE.Material, shadows = true) {
+export function mesh(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], shadows = true) {
   const x = new THREE.Mesh(geo, m);
   x.castShadow = shadows;
   x.receiveShadow = shadows;

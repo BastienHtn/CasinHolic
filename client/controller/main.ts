@@ -1,8 +1,11 @@
 import { io } from 'socket.io-client';
 import { mountLogo } from '../shared/logo.ts';
-import { AVATAR_IDS, AVATAR_NAMES, avatarHtml, isAvatarId } from '../../shared/avatars.ts';
+import { AVATAR_IDS, AVATAR_NAMES, DREAM_TEAM_PREFIX, avatarHtml, isAvatarId } from '../../shared/avatars.ts';
 import { rulesFor } from '../shared/rules.ts';
 import { BETS, GAME_INFO, HORSES, LIMITS, numberColor, payoutLabel, type GameId } from '../../shared/game-data.ts';
+import { SICBO_BETS, diceTotal, isTriple } from '../../shared/sicbo.ts';
+import { PACHI } from '../../shared/pachinko.ts';
+import { diceHtml, dieHtml } from '../shared/die.ts';
 
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const main = $('#main');
@@ -21,7 +24,7 @@ let live: (() => void) | null = null;
 const ui = {
   avatar: (() => {
     const a = localStorage.getItem('casinholic-avatar') ?? '';
-    return isAvatarId(a) ? a : AVATAR_IDS[Math.floor(Math.random() * AVATAR_IDS.length)];
+    return isAvatarId(a) || a.startsWith(DREAM_TEAM_PREFIX) ? a : AVATAR_IDS[Math.floor(Math.random() * AVATAR_IDS.length)];
   })() as string,
   photo: localStorage.getItem('casinholic-photo') ?? '',
   usePhoto: localStorage.getItem('casinholic-use-photo') === '1',
@@ -37,6 +40,10 @@ const ui = {
   pulled: false,
   courseRound: -1,
   bjAmount: 1,
+  sbTab: 'simples',
+  sbAmount: 1,
+  pachiPower: 0.5,
+  pachiT0: 0,
 };
 
 const socket = io({ transports: ['websocket', 'polling'] });
@@ -231,21 +238,65 @@ function statsGrid() {
 }
 
 // ------------------------------------------------------------ avatars
+// Catégories d'avatars, repliables. Les « Classiques » sont ouverts par défaut.
+let dreamTeam: { id: string; name: string }[] = [];
+const openCats = new Set<string>(['classiques']);
+fetch('/api/avatars')
+  .then((r) => r.json())
+  .then((d) => {
+    dreamTeam = Array.isArray(d?.dreamTeam) ? d.dreamTeam : [];
+    if (!dreamTeam.length) return;
+    // un avatar Dream Team déjà choisi : on ouvre sa catégorie
+    if (ui.avatar.startsWith(DREAM_TEAM_PREFIX)) openCats.add('dreamteam');
+    if (document.querySelector('.avcats')) rerenderKeepingInputs();
+  })
+  .catch(() => {});
+
+function avatarCategory(id: string, title: string, list: { id: string; name: string }[], photoOn: boolean) {
+  const open = openCats.has(id);
+  const chosen = !photoOn && list.some((a) => a.id === ui.avatar);
+  return `<div class="avcat ${open ? 'open' : ''}" data-cat="${id}">
+    <button class="avcat-head" data-cat-toggle="${id}"><span class="chev">▸</span> ${title} <small>${list.length}</small>${chosen ? '<span class="dot" title="Ton avatar est ici"></span>' : ''}</button>
+    <div class="avatars">${list.map((a) => `<button data-av="${esc(a.id)}" class="${!photoOn && a.id === ui.avatar ? 'on' : ''}" title="${esc(a.name)}">${avatarHtml(a.id, '#8c1027', 52)}</button>`).join('')}</div>
+  </div>`;
+}
+
 function avatarPicker() {
   const photoOn = ui.usePhoto && !!ui.photo;
-  return `<div class="avatars">${AVATAR_IDS.map((a) => `<button data-av="${a}" class="${!photoOn && a === ui.avatar ? 'on' : ''}" title="${AVATAR_NAMES[a]}">${avatarHtml(a, '#8c1027', 52)}</button>`).join('')}</div>
+  const classics = AVATAR_IDS.map((a) => ({ id: a as string, name: AVATAR_NAMES[a] }));
+  return `<div class="avcats">${avatarCategory('classiques', 'Classiques', classics, photoOn)}${dreamTeam.length ? avatarCategory('dreamteam', 'Dream Team', dreamTeam, photoOn) : ''}</div>
     <div class="photo-row">
       <button class="photo-pick ${photoOn ? 'on' : ''}" id="photo-pick">${ui.photo ? avatarHtml('photo:' + ui.photo, '#8c1027', 52) : '<span class="cam">📷</span>'}</button>
       <label class="btn photo-btn">📸 ${ui.photo ? 'Changer ma photo' : 'Utiliser une photo'}<input type="file" accept="image/*" id="photo-file" hidden /></label>
     </div>`;
 }
 
+/** Reconstruit l'écran sans perdre le pseudo / code tapés. */
+function rerenderKeepingInputs() {
+  const n = document.getElementById('name') as HTMLInputElement | null;
+  if (n) ui.name = n.value;
+  const c = document.getElementById('code') as HTMLInputElement | null;
+  if (c) code = c.value.trim().toUpperCase();
+  screenKey = '';
+  render();
+}
+
 function bindAvatarPicker() {
+  document.querySelectorAll('[data-cat-toggle]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = (b as HTMLElement).dataset.catToggle!;
+      if (openCats.has(id)) openCats.delete(id);
+      else openCats.add(id);
+      b.closest('.avcat')?.classList.toggle('open', openCats.has(id));
+    }),
+  );
   document.querySelectorAll('[data-av]').forEach((b) =>
     b.addEventListener('click', () => {
       ui.avatar = (b as HTMLElement).dataset.av!;
       ui.usePhoto = false;
       document.querySelectorAll('[data-av]').forEach((x) => x.classList.toggle('on', x === b));
+      document.querySelectorAll('.avcat .dot').forEach((d) => d.remove());
+      b.closest('.avcat')?.querySelector('.avcat-head')?.insertAdjacentHTML('beforeend', '<span class="dot" title="Ton avatar est ici"></span>');
       document.getElementById('photo-pick')?.classList.remove('on');
     }),
   );
@@ -264,13 +315,7 @@ function bindAvatarPicker() {
       try {
         localStorage.setItem('casinholic-photo', ui.photo);
       } catch {}
-      // garder le pseudo / code tapés avant de reconstruire l'écran
-      const n = document.getElementById('name') as HTMLInputElement | null;
-      if (n) ui.name = n.value;
-      const c = document.getElementById('code') as HTMLInputElement | null;
-      if (c) code = c.value.trim().toUpperCase();
-      screenKey = '';
-      render();
+      rerenderKeepingInputs();
     } catch {
       alert('Impossible de lire cette image.');
     }
@@ -337,6 +382,8 @@ function gameScreen(): Screen {
   if (id === 'slots') return slotsScreen(g);
   if (id === 'bouchon') return bouchonScreen(g);
   if (id === 'blackjack') return blackjackScreen(g);
+  if (id === 'sicbo') return sicboScreen(g);
+  if (id === 'pachinko') return pachinkoScreen(g);
   return courseScreen(g);
 }
 
@@ -633,6 +680,148 @@ function blackjackScreen(g: any): Screen {
   };
 }
 
+// ------------------------------------------------------------ sic bo
+function sicboScreen(g: any): Screen {
+  const head = header(g, `Lancer ${g.round}/${g.rounds}`);
+  const mine = (key: string) => g.bets.find((b: any) => b.key === key)?.amount;
+  const btn = (key: string, label: string, cls = '') => {
+    const info = SICBO_BETS[key];
+    const m = mine(key);
+    return `<button class="betbtn sb ${cls}" data-act="sb:add" data-key="${key}" ${g.locked ? 'disabled' : ''}>${label}<small>${payoutLabel(info.payout)}</small>${m ? `<span class="mine">${m}</span>` : ''}</button>`;
+  };
+  if (g.phase === 'bet') {
+    let grid = '';
+    if (ui.sbTab === 'simples')
+      grid = `<div class="betgrid">${btn('petit', 'PETIT<br><span class="muted">4 à 10</span>')}${btn('grand', 'GRAND<br><span class="muted">11 à 17</span>')}${btn('pair', 'PAIR')}${btn('impair', 'IMPAIR')}</div>
+        <p class="muted center" style="margin:6px 0 0;font-size:13px">Perdus si les 3 dés sont identiques</p><div class="betgrid" style="grid-template-columns:1fr">${btn('triple', `TRIPLE ${diceHtml([3, 3, 3], 20, 3)}`, 'rouge')}</div>`;
+    if (ui.sbTab === 'chiffres')
+      grid = `<p class="muted center" style="margin:8px 0 0;font-size:13px">×1 par dé qui montre ce chiffre (jusqu’à ×3)</p><div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((n) => btn('c' + n, dieHtml(n, 34))).join('')}</div>`;
+    if (ui.sbTab === 'doubles')
+      grid = `<p class="muted center" style="margin:8px 0 0;font-size:13px">Au moins deux dés identiques : ×4</p><div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((n) => btn('d' + n, diceHtml([n, n], 26, 3))).join('')}</div>`;
+    if (ui.sbTab === 'totaux')
+      grid = `<p class="muted center" style="margin:8px 0 0;font-size:13px">Somme exacte des 3 dés</p><div class="betgrid nums sbt">${Array.from({ length: 14 }, (_, i) => i + 4).map((t) => btn('t' + t, String(t), t === 4 || t === 17 ? 'rouge' : '')).join('')}</div>`;
+    const tabs = [['simples', 'Petit/Grand ×1'], ['chiffres', 'Chiffres'], ['doubles', 'Doubles ×4'], ['totaux', 'Totaux']]
+      .map(([k, l]) => `<button data-act="sb-tab" data-tab="${k}" class="${ui.sbTab === k ? 'on' : ''}">${l}</button>`)
+      .join('');
+    const bets = g.bets.map((b: any) => `<span>${b.amount} · ${esc(SICBO_BETS[b.key].label)}${g.locked ? '' : `<button data-act="sb:remove" data-key="${b.key}">✕</button>`}</span>`).join('');
+    return {
+      key: 'sb-bet' + JSON.stringify([g.round, g.bets, g.locked, ui.sbTab, ui.sbAmount]),
+      html: () => `${head}
+        ${g.locked ? '' : `<div class="center muted" style="margin-top:8px">Mise par pari (gorgées)</div>${amountPicker(Math.min(ui.sbAmount, LIMITS.sicboBet), LIMITS.sicboBet, 'sb-amount')}<div class="tabs">${tabs}</div>${grid}`}
+        <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>Mes mises</b><span class="muted">${g.total} / ${g.maxStake}</span></div><div class="mybets">${bets || '<span style="background:none;color:var(--muted)">Aucune mise</span>'}</div></div>
+        ${g.locked ? '<div class="verdict">✔ C’est joué ! Regarde la télé</div>' : `<button class="btn gold" data-act="sb:lock" ${g.total ? '' : 'disabled'}>Valider mes mises</button>`}`,
+    };
+  }
+  if (g.phase === 'roll')
+    return {
+      key: 'sb-roll' + g.round,
+      html: () => `${head}<div class="center" style="margin-top:40px"><div class="wait-anim shake">🎲</div><div class="title">Le gobelet secoue…</div><p class="muted">Les yeux sur la télé !</p>
+        <div class="mybets" style="justify-content:center">${g.bets.map((b: any) => `<span>${b.amount} · ${esc(SICBO_BETS[b.key].short)}</span>`).join('')}</div></div>`,
+    };
+  const o = g.outcome;
+  const d = g.dice as number[];
+  return {
+    key: 'sb-res' + g.round,
+    html: () => {
+      const parts: string[] = [];
+      if (o?.culsec) parts.push('<div class="verdict w">🥃 CUL SEC à imposer !</div>');
+      if (o?.give) parts.push(`<div class="verdict w">Tu distribues ${o.give} 🍺</div>`);
+      if (o?.drink) parts.push(`<div class="verdict l">Tu bois ${o.drink} 🍺</div>`);
+      return `${head}<div class="center" style="margin:18px 0 6px">${diceHtml(d, 64, 10)}</div>
+        <div class="center title">${isTriple(d) ? `TRIPLE ${d[0]} !` : `Total ${diceTotal(d)}`}</div>${parts.join('') || '<div class="verdict muted">Tu n’avais pas misé</div>'}`;
+    },
+  };
+}
+
+// ------------------------------------------------------------ pachinko
+function pachinkoScreen(g: any): Screen {
+  const head = header(g, `Manche ${g.round}/${g.rounds}`);
+  if (g.elapsed != null) ui.pachiT0 = performance.now() - g.elapsed;
+  if (g.phase === 'turn' && g.isActive) {
+    return {
+      key: 'pa-turn' + g.round + g.activeId,
+      html: () => `${head}<div class="center title" id="pa-title" style="margin:6px 0">${g.started ? 'Ajuste ta puissance !' : 'À toi ! Touche la molette'}</div>
+        <div class="pachi-ctl">
+          <div class="pachi-info"><div class="muted">Billes</div><div id="pa-balls" class="pa-balls"></div><div class="muted" style="margin-top:14px">Score</div><div id="pa-score" class="pa-score">0</div></div>
+          <div class="pslider" id="pslider"><div class="pfill" id="pfill"></div><div class="pthumb" id="pthumb"><span id="pval"></span></div><div class="plabels"><span>fort</span><span>doux</span></div></div>
+        </div>
+        <p class="center muted" style="font-size:14px">La puissance réelle ondule toute seule : corrige sans arrêt ! Une bille part toutes les 1,5 s.</p>`,
+      bind: () => bindPachiSlider(),
+      live: () => {
+        const st = state.game;
+        if (!st || st.id !== 'pachinko') return;
+        const now = st.started ? performance.now() - ui.pachiT0 : -1;
+        const ti = document.getElementById('pa-title');
+        const want = !st.started ? 'À toi ! Touche la molette' : st.fired >= PACHI.balls ? 'Dernières billes…' : 'Ajuste ta puissance !';
+        if (ti && ti.textContent !== want) ti.textContent = want;
+        const left = PACHI.balls - st.fired;
+        const b = document.getElementById('pa-balls');
+        if (b) b.innerHTML = Array.from({ length: PACHI.balls }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('');
+        const sc = document.getElementById('pa-score');
+        if (sc) sc.textContent = String(st.shots.filter((x: any) => x.landAt <= now).reduce((a: number, x: any) => a + x.points, 0));
+      },
+    };
+  }
+  if (g.phase === 'turn') {
+    const active = state.players.find((p: any) => p.id === g.activeId);
+    return {
+      key: 'pa-wait' + JSON.stringify([g.round, g.activeId, g.myScore]),
+      html: () => `${head}<div class="center" style="margin-top:24px"><div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 90) : ''}</div>
+        <div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>lance ses billes… regarde la télé !</p>
+        ${g.played ? `<div class="verdict">Ton score : ${g.myScore} pts</div>` : g.waitCount ? `<p class="muted">Ton tour dans ${g.waitCount} joueur${g.waitCount > 1 ? 's' : ''}</p>` : ''}</div>`,
+    };
+  }
+  const r = g.result;
+  return {
+    key: 'pa-res' + g.round,
+    html: () => `${head}<div class="center" style="margin-top:20px"><div class="big-emoji">${r ? ['🥇', '🥈', '🥉'][r.rank] ?? '🔮' : '🔮'}</div>
+      <div class="title">${r ? `${r.score} points` : 'Fin de manche'}</div></div>
+      ${r?.give ? `<div class="verdict w">${r.rank + 1}${r.rank ? 'e' : 'er'} : tu distribues ${r.give} 🍺</div>` : '<div class="verdict muted">Pas de podium cette fois</div>'}`,
+  };
+}
+
+/** Molette de puissance : on glisse le doigt de haut (fort) en bas (doux). Envoi ~12 fois par seconde. */
+function bindPachiSlider() {
+  const el = document.getElementById('pslider');
+  if (!el) return;
+  let lastSent = 0;
+  let pending = false;
+  const show = () => {
+    const pct = Math.round(ui.pachiPower * 100);
+    $('#pthumb').style.bottom = `calc(${pct}% - 28px)`;
+    $('#pfill').style.height = `${pct}%`;
+    $('#pval').textContent = String(pct);
+  };
+  const push = () => {
+    const now = performance.now();
+    if (now - lastSent > 80) {
+      lastSent = now;
+      pending = false;
+      send('pachi:power', { p: Math.round(ui.pachiPower * 1000) / 1000 });
+    } else if (!pending) {
+      pending = true;
+      setTimeout(() => pending && push(), 90);
+    }
+  };
+  const set = (e: PointerEvent) => {
+    const r = el.getBoundingClientRect();
+    ui.pachiPower = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+    show();
+    push();
+  };
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    navigator.vibrate?.(20);
+    set(e);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (el.hasPointerCapture(e.pointerId)) set(e);
+  });
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  show();
+}
+
 // ------------------------------------------------------------ distribution
 function distScreen(): Screen {
   const d = state.dist;
@@ -753,6 +942,24 @@ document.addEventListener('click', (e) => {
     case 'bj:double':
       send(a);
       navigator.vibrate?.(30);
+      break;
+    case 'sb-tab':
+      ui.sbTab = el.dataset.tab!;
+      rerender();
+      break;
+    case 'sb-amount':
+      ui.sbAmount = Number(el.dataset.n);
+      rerender();
+      break;
+    case 'sb:add':
+      send('sicbo:add', { key: el.dataset.key, amount: Math.min(ui.sbAmount, LIMITS.sicboBet) });
+      navigator.vibrate?.(20);
+      break;
+    case 'sb:remove':
+      send('sicbo:remove', { key: el.dataset.key });
+      break;
+    case 'sb:lock':
+      send('sicbo:lock');
       break;
     case 'dist':
       send('dist:add', { target: el.dataset.t, delta: Number(el.dataset.d) });

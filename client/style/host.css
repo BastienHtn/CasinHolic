@@ -344,3 +344,67 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 html.eco #topbar::after { animation: none; filter: none; }
 html.eco .bj-seat.active { animation: none; }
 html.eco .badge.drink, html.eco .badge.culsec, html.eco #table-info .hh, html.eco .hh-banner { animation: none; }
+
+/* Règles Sic Bo / Pachinko */
+.rv-cup { width: 120px; height: 120px; border-radius: 50% 50% 18px 18px; background: radial-gradient(circle at 40% 30%, #ffe9a8, #c9962e 55%, #7a5512); border: 4px solid #5a3a00; display: grid; place-items: center; font-size: 34px; box-shadow: 0 10px 24px rgba(0,0,0,.5); }
+.rv-cup.shake { animation: cupshake .35s ease-in-out infinite; }
+@keyframes cupshake { 0%,100% { transform: translate(0,0) rotate(0); } 25% { transform: translate(-8px,-4px) rotate(-8deg); } 75% { transform: translate(8px,-6px) rotate(8deg); } }
+.rv-slider { position: relative; width: 44px; height: 150px; border-radius: 22px; background: linear-gradient(0deg, #3fd68c, #ffcf4d 55%, #e0354f); border: 3px solid #fff3; }
+.rv-slider span { position: absolute; left: -8px; right: -8px; height: 18px; border-radius: 9px; background: #fff; box-shadow: 0 2px 8px #000a; bottom: 45%; animation: slidebob 2.6s ease-in-out infinite; }
+.rv-slider.big { height: 190px; }
+.rv-slider span.wob { animation: slidewob 1.1s ease-in-out infinite; }
+@keyframes slidebob { 50% { bottom: 62%; } }
+@keyframes slidewob { 0%,100% { bottom: 48%; } 30% { bottom: 57%; } 60% { bottom: 41%; } }
+.rv-pachi { position: relative; width: 150px; height: 190px; border-radius: 75px 75px 10px 10px; border: 4px solid var(--gold); background: radial-gradient(circle, #fff 1.6px, transparent 2.2px) 0 0 / 18px 18px, linear-gradient(180deg, #2a0a40, #12041f); overflow: hidden; }
+.rv-pachi i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #9aa); animation: pachifall 2.4s linear infinite; left: 60%; top: 10%; }
+.rv-pachi i:nth-child(2) { animation-delay: .8s; left: 35%; } .rv-pachi i:nth-child(3) { animation-delay: 1.6s; left: 50%; }
+.rv-pachi b { position: absolute; left: 50%; top: 52%; width: 26px; height: 20px; margin-left: -13px; border-radius: 0 0 13px 13px; background: #ff6fa8; }
+@keyframes pachifall { 0% { transform: translate(0,0); } 25% { transform: translate(-14px,40px); } 50% { transform: translate(8px,80px); } 75% { transform: translate(-6px,120px); } 100% { transform: translate(4px,160px); opacity: 0; } }
+.rv-tulip { font-size: 46px; } .rv-tulip.big { font-size: 74px; }
+.rv-slots { display: flex; gap: 4px; } .rv-slots i { font-style: normal; width: 34px; height: 40px; display: grid; place-items: center; border-radius: 6px; background: #1f6b4a; font-family: var(--title); font-size: 20px; } .rv-slots i.x { background: #111; color: #777; }
+
+/* Sic Bo : tapis de paris */
+.sb-board { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.sb-row { display: grid; gap: 6px; }
+.sb-row.r3 { grid-template-columns: 1fr 1fr 1fr; } .sb-row.r2 { grid-template-columns: 1fr 1fr; }
+.sb-row.r6 { grid-template-columns: repeat(6, 1fr); } .sb-row.r7 { grid-template-columns: repeat(7, 1fr); }
+.sb-sub { font-family: var(--title); color: var(--gold); font-size: 15px; letter-spacing: 1px; text-transform: uppercase; opacity: .8; margin-top: 2px; }
+.sb-cell { position: relative; background: #0d6b3d; border: 2px solid rgba(232,217,168,.55); border-radius: 10px; padding: 6px 4px 4px; text-align: center; min-height: 64px; display: flex; flex-direction: column; align-items: center; transition: transform .3s, opacity .3s; }
+.sb-cell.big { min-height: 108px; }
+.sb-cell.red { background: #8c1027; }
+.sb-cell .lb { font-family: var(--title); font-size: 19px; color: #fff; line-height: 1.05; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.sb-cell.big .lb { font-size: 28px; }
+.sb-cell .lb small { font-family: var(--text); font-size: 13px; color: #cfe3d6; }
+.sb-cell .py { font-size: 12px; color: var(--gold); font-weight: 800; }
+.sb-cell .bt { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 2px; }
+.sb-chip { position: relative; display: inline-flex; }
+.sb-chip sub { position: absolute; right: -4px; bottom: -4px; font-size: 11px; font-weight: 800; background: #fff; color: #111; border-radius: 8px; padding: 0 4px; line-height: 14px; }
+.sb-cell.win { border-color: #ffe17a; box-shadow: 0 0 18px #ffe17a, inset 0 0 14px rgba(255,225,122,.5); transform: scale(1.06); z-index: 1; }
+.sb-cell.dim { opacity: .45; }
+.sb-hist { position: absolute; display: flex; flex-direction: column; gap: 6px; }
+.sb-h { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,.35); border-radius: 8px; padding: 3px 7px; }
+.sb-h b { font-family: var(--title); color: var(--gold); font-size: 15px; min-width: 20px; }
+
+/* Pachinko */
+.pa-list { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.pa-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.25); border-left: 5px solid var(--c); font-size: 20px; }
+.pa-row .nm { flex: 1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pa-row b { font-family: var(--title); font-size: 28px; color: var(--gold); min-width: 46px; text-align: right; }
+.pa-row .st { width: 22px; text-align: center; color: var(--muted); }
+.pa-row.on { background: rgba(232,197,106,.18); box-shadow: 0 0 16px rgba(232,197,106,.35); }
+.pa-side { display: flex; flex-direction: column; gap: 18px; }
+.pa-mid { display: flex; gap: 34px; justify-content: center; align-items: flex-start; flex: 1; }
+.pa-gauge { position: relative; width: 70px; height: 430px; border-radius: 35px; background: linear-gradient(0deg, #3fd68c, #ffcf4d 55%, #e0354f); border: 3px solid rgba(255,255,255,.3); }
+.pa-gauge .ctl { position: absolute; left: -14px; right: -14px; height: 14px; margin-bottom: -7px; border-radius: 7px; background: #fff; box-shadow: 0 0 12px #fff; transition: bottom .1s linear; }
+.pa-gauge i { position: absolute; right: -26px; width: 18px; height: 4px; margin-bottom: -2px; background: #ffe17a; border-radius: 2px; opacity: .8; }
+.pa-gauge .lo, .pa-gauge .hi { position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; color: #111; font-weight: 800; }
+.pa-gauge .lo { bottom: 8px; } .pa-gauge .hi { top: 8px; }
+.pa-left { display: grid; grid-template-columns: repeat(5, 22px); gap: 8px; margin-top: 8px; }
+.pa-left i { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.1); }
+.pa-left i.on { background: radial-gradient(circle at 35% 35%, #fff, #a9b4bd 60%, #5d6870); }
+.pa-big { font-family: var(--title); font-size: 80px; color: var(--gold); line-height: 1; }
+.pa-call { text-align: center; font-size: 26px; animation: pulse 1.2s infinite; }
+.pa-podium { left: 520px; top: 200px; width: 560px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; z-index: 3; animation: popin .5s cubic-bezier(.2,1.6,.4,1); }
+.pa-prow { display: flex; align-items: center; gap: 12px; font-size: 24px; }
+.pa-prow b { font-family: var(--title); color: var(--gold); }
+.pa-prow .rk { display: inline-grid; place-items: center; width: 34px; font-family: var(--title); color: var(--muted); }

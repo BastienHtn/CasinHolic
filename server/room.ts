@@ -2,12 +2,15 @@ import type { Server } from 'socket.io';
 import { COLORS, DEFAULT_ROUNDS, EVENTS, GAME_INFO, INTENSITIES, RECEIVE_CAP, type EventId, type GameId } from '../shared/game-data.ts';
 import { pick, randInt, shuffle, token } from './util.ts';
 import { AVATAR_IDS, isAvatarId } from '../shared/avatars.ts';
+import { isDreamTeamAvatar } from './dreamteam.ts';
 import type { Game } from './games/game.ts';
 import { RouletteGame } from './games/roulette.ts';
 import { SlotsGame } from './games/slots.ts';
 import { BouchonGame } from './games/bouchon.ts';
 import { CourseGame } from './games/course.ts';
 import { BlackjackGame } from './games/blackjack.ts';
+import { SicBoGame } from './games/sicbo.ts';
+import { PachinkoGame } from './games/pachinko.ts';
 
 export interface Stats { staked: number; drunk: number; given: number; received: number; culsecReceived: number; culsecGiven: number; bestGain: number; wins: number }
 
@@ -57,6 +60,8 @@ export class Room {
       { game: 'bouchon' as GameId, rounds: DEFAULT_ROUNDS.bouchon, enabled: true },
       { game: 'course' as GameId, rounds: DEFAULT_ROUNDS.course, enabled: true },
       { game: 'blackjack' as GameId, rounds: DEFAULT_ROUNDS.blackjack, enabled: true },
+      { game: 'sicbo' as GameId, rounds: DEFAULT_ROUNDS.sicbo, enabled: true },
+      { game: 'pachinko' as GameId, rounds: DEFAULT_ROUNDS.pachinko, enabled: true },
       { game: 'slots' as GameId, rounds: DEFAULT_ROUNDS.slots, enabled: true },
     ],
     events: true,
@@ -127,7 +132,7 @@ export class Room {
       id: token().slice(0, 8),
       token: token(),
       name: name.trim().slice(0, 14) || 'Anonyme',
-      avatar: isAvatarId(avatar) ? avatar : pick(AVATAR_IDS),
+      avatar: isAvatarId(avatar) || isDreamTeamAvatar(avatar) ? avatar : pick(AVATAR_IDS),
       color: COLORS.find((c) => !usedColors.has(c)) ?? pick(COLORS),
       socketId,
       connected: true,
@@ -157,7 +162,7 @@ export class Room {
   }
 
   setAvatar(p: Player, avatar: unknown) {
-    if (typeof avatar === 'string' && isAvatarId(avatar)) {
+    if (typeof avatar === 'string' && (isAvatarId(avatar) || isDreamTeamAvatar(avatar))) {
       p.avatar = avatar;
       this.photos.delete(p.id);
     }
@@ -236,7 +241,7 @@ export class Room {
 
   private startGame() {
     const t = this.plan[this.tableIndex];
-    const ctor = { roulette: RouletteGame, slots: SlotsGame, bouchon: BouchonGame, course: CourseGame, blackjack: BlackjackGame }[t.game];
+    const ctor = { roulette: RouletteGame, slots: SlotsGame, bouchon: BouchonGame, course: CourseGame, blackjack: BlackjackGame, sicbo: SicBoGame, pachinko: PachinkoGame }[t.game];
     this.game = new ctor(this, t.rounds);
     this.mode = 'game';
     this.game.start();
@@ -488,13 +493,20 @@ export class Room {
       if (data?.photo) this.setPhoto(p, data.photo);
       else this.setAvatar(p, data?.avatar);
     } else if (type.startsWith('dist:')) this.distAction(p, type, data);
-    else if (this.mode === 'game' && this.game) this.game.action(p, type, data);
+    else if (this.mode === 'game' && this.game) {
+      // false = action « temps réel » (ex. molette du pachinko) : pas de diffusion complète de l'état
+      if (this.game.action(p, type, data) === false) return;
+    }
     this.sync();
   }
 
   // ------------------------------------------------------------ diffusion
   toast(text: string) {
     if (this.hostSocketId) this.io.to(this.hostSocketId).emit('toast', { text, id: token().slice(0, 6) });
+  }
+  /** Petit message temps réel pour la TV seulement (sans renvoyer tout l'état). */
+  hostLive(data: any) {
+    if (this.hostSocketId) this.io.to(this.hostSocketId).emit('live', data);
   }
   /** Envoie un « effet » ponctuel au téléphone d'un joueur (vibration, flash…). */
   fx(p: Player | undefined, kind: string, data: any = {}) {

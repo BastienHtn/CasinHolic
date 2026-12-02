@@ -5,6 +5,7 @@ import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { Room } from './room.ts';
+import { dreamTeamImage, dreamTeamList } from './dreamteam.ts';
 import { pick } from './util.ts';
 
 const argPort = process.argv.indexOf("--port");
@@ -33,6 +34,18 @@ app.get('/avatar/:code/:id', (req, res) => {
   if (!ph) return res.status(404).end();
   res.set('Content-Type', 'image/jpeg').set('Cache-Control', 'public, max-age=86400').send(ph.buf);
 });
+// Avatars « Dream Team » : images du dossier avatars/dream-team/
+// (recadrées sur leur médaillon rond et allégées à la volée, voir avatar-crop.ts)
+app.get('/avatars/dream-team/:file', async (req, res) => {
+  const img = dreamTeamImage(String(req.params.file));
+  if (!img) return res.status(404).end();
+  try {
+    res.set('Content-Type', 'image/jpeg').set('Cache-Control', 'public, max-age=3600').send(await img);
+  } catch {
+    res.status(500).end();
+  }
+});
+app.get('/api/avatars', (_req, res) => res.json({ dreamTeam: dreamTeamList() }));
 app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
 app.get('/api/lan', (_req, res) => res.json({ ips: lanIps() }));
 

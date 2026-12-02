@@ -48,7 +48,15 @@ main { padding: 16px 14px 40px; max-width: 560px; margin: 0 auto; }
 .join-logo { display: flex; justify-content: center; font-size: 13px; --cz-word: 2.6em; margin: 18px 0 6px; }
 .field { width: 100%; padding: 16px; font-size: 22px; border-radius: 14px; border: 2px solid rgba(255,255,255,.2); background: rgba(0,0,0,.35); color: var(--ink); margin-top: 10px; text-align: center; font-weight: 800; }
 .field.code { font-family: var(--title); letter-spacing: 8px; text-transform: uppercase; font-size: 30px; }
-.avatars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
+.avcats { display: grid; gap: 8px; margin-top: 14px; }
+.avcat { background: rgba(0,0,0,.22); border: 1px solid rgba(232,197,106,.25); border-radius: 14px; overflow: hidden; }
+.avcat-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: transparent; border: 0; color: var(--gold); font-family: var(--title); font-size: 17px; text-align: left; }
+.avcat-head small { color: rgba(255,255,255,.5); font-family: inherit; font-size: 12px; }
+.avcat-head .chev { display: inline-block; transition: transform .2s; }
+.avcat.open .avcat-head .chev { transform: rotate(90deg); }
+.avcat-head .dot { margin-left: auto; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.avcat .avatars { display: none; }
+.avcat.open .avatars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 0 8px 10px; }
 .avatars button, .photo-pick { padding: 6px 0; border-radius: 50%; background: transparent; border: 3px solid transparent; display: grid; place-items: center; aspect-ratio: 1; transition: transform .15s; }
 .avatars button.on, .photo-pick.on { border-color: var(--gold); transform: scale(1.08); box-shadow: 0 0 14px rgba(232,197,106,.6); }
 .photo-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
@@ -170,3 +178,23 @@ main { padding: 16px 14px 40px; max-width: 560px; margin: 0 auto; }
 .drinkrow { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding: 7px 12px; border-radius: 12px; background: rgba(214,40,57,.9); color: #fff; font-size: 15px; text-align: left; animation: drinkglow 1.6s infinite; }
 .drinkrow .ok { background: rgba(255,255,255,.22); padding: 4px 10px; border-radius: 999px; font-weight: 800; white-space: nowrap; }
 @keyframes drinkglow { 50% { box-shadow: 0 0 14px rgba(255,90,110,.8); } }
+.avcat .avatars button { min-width: 0; padding: 3px; }
+.avcat .avatars .cz-av { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+
+/* Sic Bo */
+.betbtn.sb { line-height: 1.15; }
+.betbtn.sb .muted { font-size: 11px; font-weight: 600; }
+.betgrid.sbt { grid-template-columns: repeat(7, 1fr); }
+.wait-anim.shake { animation: cupshake .3s ease-in-out infinite; }
+@keyframes cupshake { 0%,100% { transform: translate(0,0) rotate(0); } 25% { transform: translate(-8px,-4px) rotate(-10deg); } 75% { transform: translate(8px,-6px) rotate(10deg); } }
+/* Pachinko */
+.pachi-ctl { display: flex; gap: 18px; align-items: stretch; justify-content: center; margin: 10px 0; }
+.pachi-info { width: 110px; text-align: center; }
+.pa-balls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+.pa-balls i { width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,.12); margin: auto; }
+.pa-balls i.on { background: radial-gradient(circle at 35% 35%, #fff, #a9b4bd 60%, #5d6870); box-shadow: 0 0 6px rgba(255,255,255,.4); }
+.pa-score { font-family: var(--title); font-size: 48px; color: var(--gold); }
+.pslider { position: relative; width: 110px; height: 52vh; max-height: 420px; min-height: 260px; border-radius: 26px; background: rgba(0,0,0,.35); border: 3px solid rgba(232,197,106,.5); touch-action: none; overflow: visible; }
+.pfill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 22px; background: linear-gradient(0deg, #3fd68c, #ffcf4d 55%, #e0354f); opacity: .85; }
+.pthumb { position: absolute; left: -12px; right: -12px; height: 56px; border-radius: 18px; background: linear-gradient(180deg, #fff, #d9d0b8); box-shadow: 0 4px 14px rgba(0,0,0,.6); display: grid; place-items: center; font-family: var(--title); font-size: 22px; color: #3a2400; pointer-events: none; }
+.plabels { position: absolute; right: -44px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: var(--muted); }

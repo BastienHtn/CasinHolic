@@ -19,6 +19,10 @@ import { Roulette3DScene } from './three/roulette3d.ts';
 import { Slots3DScene } from './three/slots3d.ts';
 import { Bouchon3DScene } from './three/bouchon3d.ts';
 import { Course3DScene } from './three/course3d.ts';
+import { SicBoScene } from './scenes/sicbo.ts';
+import { SicBo3DScene } from './three/sicbo3d.ts';
+import { PachinkoScene } from './scenes/pachinko.ts';
+import { Pachinko3DScene } from './three/pachinko3d.ts';
 
 // Temps réel strict : pas de « lissage » qui ralentit les animations quand l'onglet rame.
 gsap.ticker.lagSmoothing(0);
@@ -142,10 +146,11 @@ function setScene(game: GameId | null) {
   // la 3D n'est utilisée que si Pixi ET le moteur 3D sont prêts
   const use3d = renderMode === '3d' && !!stage3d;
   const Ctor = use3d
-    ? { roulette: Roulette3DScene, slots: Slots3DScene, bouchon: Bouchon3DScene, course: Course3DScene, blackjack: Blackjack3DScene }[game]
-    : { roulette: RouletteScene, slots: SlotsScene, bouchon: BouchonScene, course: CourseScene, blackjack: BlackjackScene }[game];
+    ? { roulette: Roulette3DScene, slots: Slots3DScene, bouchon: Bouchon3DScene, course: Course3DScene, blackjack: Blackjack3DScene, sicbo: SicBo3DScene, pachinko: Pachinko3DScene }[game]
+    : { roulette: RouletteScene, slots: SlotsScene, bouchon: BouchonScene, course: CourseScene, blackjack: BlackjackScene, sicbo: SicBoScene, pachinko: PachinkoScene }[game];
   scene = new Ctor(ctx, hudInner);
   world.addChild(scene.root);
+  if (location.port === "5173") (window as any).__scene = scene; // inspection en dev (vite)
 }
 
 // ------------------------------------------------------------ connexion
@@ -172,6 +177,8 @@ socket.on('state', (s: any) => {
   render();
 });
 socket.on('toast', (t: { text: string }) => toast(t.text));
+// messages temps réel d'un jeu (ex. molette du pachinko) sans état complet
+socket.on('live', (d: any) => (scene as any)?.onLive?.(d));
 
 const act = (type: string, data: any = {}) => socket.emit('host:action', { type, data });
 

@@ -109,6 +109,25 @@ function bot(name: string, code: string) {
           else act(t < 16 || (t < 18 && Math.random() < 0.3) ? 'bj:hit' : 'bj:stand');
         }
       }
+      if (g.id === 'sicbo' && g.phase === 'bet' && !g.locked) {
+        act('sicbo:add', { key: pick(['petit', 'grand', 'pair', 'impair', 'triple', 'c3', 'd5', 't10', 't11', 't4']), amount: 1 + Math.floor(Math.random() * 2) });
+        act('sicbo:lock');
+      }
+      if (g.id === 'pachinko' && g.phase === 'turn' && g.isActive) {
+        // un joueur qui ajuste sa molette autour de 0,35 pendant ses 10 billes
+        if (!g.started && !releaseAt) {
+          releaseAt = 1;
+          await wait(JOIN ? 2500 : 200);
+          let n = 0;
+          const iv = setInterval(() => {
+            act('pachi:power', { p: 0.35 + Math.sin(n++ / 4) * 0.12 });
+            if (n > (JOIN ? 200 : 30)) {
+              clearInterval(iv);
+              releaseAt = 0;
+            }
+          }, JOIN ? 100 : 400);
+        }
+      }
       if (g.id === 'course' && g.phase === 'bet' && !g.locked) {
         act('course:bet', { horse: Math.floor(Math.random() * 6), amount: 1 + Math.floor(Math.random() * 5) });
         act('course:lock');
@@ -128,7 +147,7 @@ if (!JOIN) host.emit('host:create', {}, async (r: any) => {
   if (process.argv.includes('--quick')) host.emit('host:action', { type: 'host:settings', data: { tables: [{ game: 'slots', rounds: 2, enabled: true }] } });
   const only = process.argv.indexOf('--only');
   if (only > 0) {
-    const games = ['roulette', 'bouchon', 'course', 'blackjack', 'slots'];
+    const games = ['roulette', 'bouchon', 'course', 'blackjack', 'slots', 'sicbo', 'pachinko'];
     host.emit('host:action', { type: 'host:settings', data: { tables: games.map((g) => ({ game: g, rounds: 2, enabled: g === process.argv[only + 1] })) } });
   }
   await wait(300);

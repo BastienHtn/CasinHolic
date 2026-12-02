@@ -58,6 +58,8 @@ health check `/healthz`.
 | 🎡 **Roulette** | Tout le monde mise en même temps (1–2 gorgées/pari, 3 max par tour) | Chances simples ×1, douzaines/colonnes ×2, sixains ×4, **plein = cul sec + immunité 👑**. Zéro = chances simples **en prison** 🔒 |
 | 🍾 **Le Bouchon** | Mise 1–2, garde le pouce sur l'écran, le multiplicateur monte | Lâcher = distribuer mise × multi. Bouchon sauté = boire sa mise. Dernier à lâcher +1 😎 |
 | 🏇 **La Course** | 6 chevaux, cotes tirées à chaque course, mise 1–3 | ×1 à ×4, le gros outsider paie un **cul sec** |
+| 🎲 **Sic Bo** | Tout le monde mise (1–2 gorgées/pari, 3 max par lancer), puis 3 dés sont secoués dans le gobelet et jetés | Petit / Grand / Pair / Impair ×1 (perdus sur un triple), chiffre ×1 par dé, double ×4, total exact ×2 à ×5, **total 4 / 17 ou triple = cul sec** |
+| 🔮 **Pachinko** | Chacun son tour, 10 billes : dès qu'on touche la molette de puissance, une bille part toutes les 1,5 s. La puissance réelle ondule et tremble autour de la molette | Tulipe centrale 15 pts, petites tulipes 6, cases 1 / 3 / 5 (trous = 0). Podium : le 1er **distribue 3**, le 2e 2, le 3e 1 |
 | 🎰 **Machine à sous** | Chacun son tour tire le levier sur son tel, les autres parient « gagne/perd » | Cagnotte de gorgées (triples +1 à +5), quitte ou double, 777 = vol de ½ cagnotte du leader. Fin : **distribution secrète** puis révélation et sacre du Pigeon 🐦 |
 
 Entre les tables : événements surprise (Happy Hour ×2, Tournée, Assurance 🛡️, Vengeance).
@@ -89,11 +91,11 @@ Installation sur la TV : activer les « sources inconnues », puis installer `ca
 ```
 server/            Node + Socket.IO, fait autorité (tirages crypto, règles, minuteurs)
   room.ts          salon, joueurs, déroulé de la soirée, distribution, événements, stats
-  games/*.ts       roulette, slots, bouchon, course, blackjack (une machine à états chacun)
+  games/*.ts       roulette, slots, bouchon, course, blackjack, sicbo, pachinko (une machine à états chacun)
 shared/            données communes (roue, paris, symboles, chevaux, événements)
 client/host/       écran TV : PixiJS (WebGL) + GSAP + sons synthétisés WebAudio
   scenes/*.ts      une scène Pixi par jeu (scène virtuelle 1600×900 mise à l'échelle) : rendu 2D
-  three/*.ts       rendu 3D low-poly (Three.js) : roulette, course, bouteille, machine à sous, table de black jack
+  three/*.ts       rendu 3D low-poly (Three.js) : roulette, course, bouteille, machine à sous, black jack, sic bo, pachinko
 client/controller/ interface téléphone (DOM léger, vibrations, Wake Lock)
 client/shared/logo.ts logo animé (machine à sous bière / vin / soda)
 client/shared/rules.ts règles illustrées des mini-jeux (TV + téléphone)
@@ -110,6 +112,22 @@ jusqu'à 17. Plus proche de 21 que la banque (ou banque qui saute) = tu distribu
 Règles dans shared/blackjack.ts (BJ_PAY, DEALER_STANDS). Avec 2 mains par défaut, la table ajoute
 environ 3 à 4 gorgées au plus gros buveur de la soirée.
 
+### Le Sic Bo
+
+Paris comme à la roulette (tapis sur le téléphone, onglets Petit/Grand, Chiffres, Doubles, Totaux). Sur la TV, le
+croupier présente les 3 dés, les met dans le gobelet doré, ferme le couvercle, secoue, puis jette les dés sur le
+tapis : ils roulent, rebondissent et s'arrêtent sur le tirage du serveur. Les cases gagnantes du tapis s'allument.
+Le déroulé (`ROLL` dans shared/sicbo.ts) est commun à la 2D et à la 3D : la scène 2D calcule gobelet et dés dans un
+repère « table », la 3D le relit. Gains dans `sicboPay`.
+
+### Le Pachinko
+
+Le serveur simule chaque bille (shared/pachinko.ts : clous, arc, tulipes, cases) et envoie sa trajectoire ; la TV la
+rejoue telle quelle, en 2D comme en 3D. La molette du téléphone envoie sa position ~12 fois par seconde sans
+renvoyer tout l'état (message `live` vers la TV seulement). Puissance réelle = molette + ondulation lente +
+tremblement + hasard : impossible de « bloquer » la bonne puissance. Une manche = chaque joueur joue ses 10 billes ;
+podium 3 / 2 / 1 gorgées à distribuer (ex aequo = même place).
+
 ### Avant chaque mini-jeu
 
 La TV fait défiler les règles en images (une diapo toutes les 7 s, en boucle) et chaque téléphone affiche
@@ -122,6 +140,10 @@ Chaque joueur choisit un des 10 personnages (5 en smoking, 5 en tenue de soirée
 neutres) ou prend une photo : le téléphone la recadre en carré 256 px, le serveur la garde en mémoire et la sert
 sur /avatar/CODE/ID. Pendant toute la soirée, un QR code reste en bas de la barre latérale de la TV (touche-le
 pour l'agrandir) : un joueur peut rejoindre en cours de route.
+
+Les avatars sont rangés en catégories repliables : **Classiques** (ouverte par défaut) et **Dream Team**.
+Pour la Dream Team, déposer des JPEG ronds ou carrés dans `avatars/dream-team/` (voir le LISEZMOI du dossier) ;
+le nom du fichier devient le nom de l'avatar. La catégorie n'apparaît que si le dossier contient des images.
 
 ### Rendu 3D / 2D
 

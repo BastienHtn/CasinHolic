@@ -10,6 +10,18 @@ export const AVATAR_NAMES: Record<AvatarId, string> = {
 };
 export const isAvatarId = (a: string): a is AvatarId => (AVATAR_IDS as readonly string[]).includes(a);
 
+// Catégorie « Dream Team » : images JPEG déposées dans le dossier avatars/dream-team/ du projet,
+// servies par le serveur sous /avatars/dream-team/<fichier>. Identifiant d'avatar : 'dt:<fichier>'.
+export const DREAM_TEAM_PREFIX = 'dt:';
+export const DREAM_TEAM_URL = '/avatars/dream-team/';
+export const isDreamTeamFile = (f: string) => /^[\p{L}\p{N}_ .()'-]{1,80}\.jpe?g$/iu.test(f);
+/** Nom affiché à partir du nom de fichier : « jean-michel_2.jpg » → « Jean michel 2 ». */
+export function dreamTeamName(file: string) {
+  const n = file.replace(/\.jpe?g$/i, '').replace(/^avatar[-_ ]+/i, '').replace(/[-_]+/g, ' ').trim();
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
+
 const FACE = '#dcb55e';
 const SHADE = '#b48d3c';
 const INK = '#3b2410';
@@ -119,6 +131,8 @@ export function avatarHtml(avatar: string | undefined, color = '#e8c56a', size =
   ensureCss();
   let inner = '';
   if (avatar?.startsWith('photo:')) inner = `<img src="${escAttr(avatar.slice(6))}" alt="" draggable="false" />`;
+  else if (avatar?.startsWith(DREAM_TEAM_PREFIX) && isDreamTeamFile(avatar.slice(DREAM_TEAM_PREFIX.length)))
+    inner = `<img src="${escAttr(DREAM_TEAM_URL + encodeURIComponent(avatar.slice(DREAM_TEAM_PREFIX.length)))}" alt="" draggable="false" />`;
   else inner = avatarSvg(isAvatarId(avatar ?? '') ? (avatar as AvatarId) : 'm1');
   return `<span class="cz-av ${extraClass}" style="--avc:${escAttr(color)};width:${size}px;height:${size}px">${inner}</span>`;
 }

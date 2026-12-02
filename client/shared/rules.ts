@@ -1,4 +1,5 @@
 import { LIMITS, type GameId } from '../../shared/game-data.ts';
+import { diceHtml, dieHtml } from './die.ts';
 
 /**
  * Règles illustrées de chaque mini-jeu.
@@ -155,6 +156,69 @@ export const RULES: Record<GameId, RuleStep[]> = {
       title: 'Black Jack = mise ×2',
       short: 'As + 10 ou figure dès les 2 premières cartes : BLACK JACK, tu distribues ta mise ×2. Bonus : avec 2 cartes tu peux DOUBLER ta mise et recevoir une seule carte.',
       visual: `<div class="rv">${col(`<div class="rv-hand">${card('A', '♠')}${card('K', '♥')}</div>`, win('BLACK JACK :<br>tu DONNES mise ×2'))}${col(`<div class="rv-hand">${card('6', '♦')}${card('5', '♣')}</div>`, '<div class="rv-tag">11 : DOUBLER ?<br>mise ×2, 1 carte</div>')}</div>`,
+    },
+  ],
+  sicbo: [
+    {
+      icon: '💰',
+      title: 'Mise sur le tapis',
+      short: `Pose tes jetons sur ton tél : 1 jeton = 1 gorgée (${LIMITS.sicboBet} max par case, ${LIMITS.sicboTotal} par lancer). Tout le monde mise en même temps.`,
+      visual: `<div class="rv">${phone(`<div class="rv-grid">${cell('PETIT', '', chip(1))}${cell('GRAND')}${cell('TOTAL 10', 'black', chip(2))}${cell('TRIPLE', 'red')}</div><div class="rv-btn">Valider ✔</div>`)}
+        ${arrow('1 jeton = 1 gorgée')}${col(`<div class="rv-cup">🎲</div>`, '<div class="rv-cap">3 dés dans le gobelet</div>')}</div>`,
+    },
+    {
+      icon: '🥤',
+      title: 'Le gobelet secoue… et jette',
+      short: 'Le croupier met les 3 dés dans le gobelet, secoue et les jette sur la table. La somme des 3 dés décide.',
+      visual: `<div class="rv">${col(`<div class="rv-cup shake">🎲🎲🎲</div>`, '<div class="rv-cap">ça secoue…</div>')}${arrow()}${col(diceHtml([2, 4, 5], 70, 10), '<div class="rv-cap">2 + 4 + 5 = <b style="color:var(--gold)">11</b></div>')}</div>`,
+    },
+    {
+      icon: '📈',
+      title: 'Plus c’est rare, plus ça paie',
+      short: 'Petit (4-10), Grand (11-17), Pair, Impair : ×1 (perdu sur un triple) · Chiffre : ×1 par dé · Double : ×4 · Total exact : ×2 à ×5 · 4, 17 ou un TRIPLE : CUL SEC 🥃',
+      visual: `<div class="rv rv-ladder">
+        <div class="rv-step" style="--h:1"><b>×1</b><small>Petit · Grand<br>Pair · Impair</small></div>
+        <div class="rv-step" style="--h:2"><b>×1/dé</b><small>Chiffre ${dieHtml(5, 26)}<br>(jusqu’à ×3)</small></div>
+        <div class="rv-step" style="--h:3"><b>×2 à ×5</b><small>Total exact<br>Double ${diceHtml([6, 6], 22, 3)} ×4</small></div>
+        <div class="rv-step" style="--h:4"><b class="cs">CUL SEC 🥃</b><small>Triple ${diceHtml([3, 3, 3], 20, 3)}<br>ou total 4 / 17</small></div></div>`,
+    },
+    {
+      icon: '🎯',
+      title: 'Gagné ou bu',
+      short: 'Ton pari sort : tu DISTRIBUES ta mise × le gain. Sinon : tu BOIS ta mise.',
+      visual: `<div class="rv">${col(cell('GRAND', '', chip(2)), '<div class="rv-cap">2 gorgées sur Grand</div>')}${arrow()}
+        ${col(diceHtml([6, 3, 5], 46, 6), win('14 : tu DONNES 2 🍺'))}
+        ${col(diceHtml([1, 2, 4], 46, 6), lose('7 : tu BOIS 2 🍺'))}</div>`,
+    },
+  ],
+  pachinko: [
+    {
+      icon: '🔮',
+      title: 'Chacun son tour, 10 billes',
+      short: 'Quand c’est ton tour, touche la molette de puissance sur ton tél : une bille part toutes les 1,5 s, les 10 y passent.',
+      visual: `<div class="rv">${phone('<div class="rv-slider"><span></span></div><div class="rv-cap" style="font-size:13px">molette de puissance</div>')}${arrow('1 bille / 1,5 s')}${col('<div class="rv-pachi"><i></i><i></i><i></i><b></b></div>', '<div class="rv-cap">le plateau à clous</div>')}</div>`,
+    },
+    {
+      icon: '🎚️',
+      title: 'Ajuste sans arrêt',
+      short: 'La puissance ondule et tremble toute seule autour de ta molette : trop faible la bille retombe, trop forte elle file à gauche. Corrige en continu !',
+      visual: `<div class="rv">${col('<div class="rv-slider big"><span class="wob"></span></div>', '<div class="rv-cap">ça bouge tout seul…</div>')}${arrow()}${col(lose('trop faible :<br>retombe, 0 pt'), '<div class="rv-tag">bien dosé :<br>vers les tulipes</div>')}</div>`,
+    },
+    {
+      icon: '🌷',
+      title: 'Vise les tulipes',
+      short: 'Tulipe du centre = JACKPOT 15 pts · petites tulipes = 6 pts · cases du bas : 1, 3 ou 5 pts (les trous noirs : 0).',
+      visual: `<div class="rv rv-pay"><span class="rv-tulip big">🌷</span><b class="g">15 pts</b><span class="rv-tulip">🌷</span><b class="g">6 pts</b>
+        <span class="rv-slots"><i>1</i><i>3</i><i class="x">0</i><i>5</i><i class="x">0</i><i>3</i><i>1</i></span><b>cases du bas</b></div>`,
+    },
+    {
+      icon: '🏆',
+      title: 'Le podium distribue',
+      short: 'Après le tour de tout le monde : le 1er DISTRIBUE 3 gorgées, le 2e 2 gorgées, le 3e 1 gorgée.',
+      visual: `<div class="rv rv-ladder">
+        <div class="rv-step" style="--h:2"><b>🥈</b><small>donne 2 🍺</small></div>
+        <div class="rv-step" style="--h:4"><b>🥇</b><small>donne 3 🍺</small></div>
+        <div class="rv-step" style="--h:1"><b>🥉</b><small>donne 1 🍺</small></div></div>`,
     },
   ],
 };
