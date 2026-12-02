@@ -41,6 +41,22 @@ const qsMode = new URLSearchParams(location.search).get('rendu');
 let renderMode: RenderMode = (qsMode === '2d' || qsMode === '3d' ? qsMode : (localStorage.getItem('casinholic-render') as RenderMode)) || '3d';
 let stage3d: Stage3D | null = null;
 
+// Qualité : « éco » pour les petits processeurs graphiques (Google TV, boîtiers Android) —
+// moins de pixels calculés, pas d'anticrénelage ni d'ombres, 30 images/s.
+type Quality = 'hd' | 'eco';
+const QUALITY_KEY = 'casinholic-quality';
+const isTvApp = /CasinholicTV/.test(navigator.userAgent);
+const quality: Quality =
+  (localStorage.getItem(QUALITY_KEY) as Quality) || (isTvApp || (/Android/.test(navigator.userAgent) && (navigator.hardwareConcurrency || 8) <= 4) ? 'eco' : 'hd');
+const eco = quality === 'eco';
+if (eco) document.documentElement.classList.add('eco');
+let zoom = 1; // taille de l'affichage (A− / A+), voir plus bas
+/** Pixels réellement calculés par pixel CSS : le zoom CSS ne change pas devicePixelRatio, on le compte nous-mêmes. */
+function pixelRatios() {
+  const phys = window.devicePixelRatio * zoom;
+  return eco ? { pixi: Math.max(0.5, phys * 0.75), three: Math.max(0.4, phys * 0.6) } : { pixi: Math.min(2 * zoom, phys), three: Math.min(1.75 * zoom, phys) };
+}
+
 // ------------------------------------------------------------ Pixi
 const app = new Application();
 const world = new Container();
@@ -52,12 +68,13 @@ async function initPixi() {
   try {
     await Promise.race([Promise.all(['40px Righteous', '40px Limelight', '20px "Josefin Sans"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 2000))]);
   } catch {}
-  await app.init({ resizeTo: $('#canvas'), antialias: true, backgroundAlpha: 0, resolution: Math.min(2, window.devicePixelRatio), autoDensity: true });
+  await app.init({ resizeTo: $('#canvas'), antialias: !eco, backgroundAlpha: 0, resolution: pixelRatios().pixi, autoDensity: true });
+  if (eco) app.ticker.maxFPS = 30;
   $('#canvas').appendChild(app.canvas);
   app.stage.addChild(world);
   if (webglAvailable()) {
     try {
-      stage3d = new Stage3D($('#canvas3d'));
+      stage3d = new Stage3D($('#canvas3d'), eco);
     } catch (e) {
       console.warn('3D indisponible, rendu 2D', e);
     }
@@ -77,7 +94,11 @@ async function initPixi() {
   layout();
 }
 function layout() {
-  if (app.renderer) app.resize(); // Pixi ne suit que la fenêtre : on le recale aussi sur la zone de jeu
+  const pr = pixelRatios();
+  if (app.renderer) {
+    if (Math.abs(app.renderer.resolution - pr.pixi) > 1e-3) app.renderer.resolution = pr.pixi;
+    app.resize(); // Pixi ne suit que la fenêtre : on le recale aussi sur la zone de jeu
+  }
   const el = $('#stage');
   const w = el.clientWidth;
   const h = el.clientHeight;
@@ -87,7 +108,7 @@ function layout() {
   world.scale.set(s);
   world.position.set(ox, oy);
   hudInner.style.transform = `translate(${ox}px, ${oy}px) scale(${s})`;
-  stage3d?.layout(w, h, ox, oy, s);
+  stage3d?.layout(w, h, ox, oy, s, pr.three);
 }
 
 function updateRenderButton() {
@@ -494,7 +515,7 @@ function autoZoom() {
   const w = window.innerWidth;
   return w >= 1400 ? 1 : Math.max(0.5, Math.round((w / 1500) * 20) / 20);
 }
-let zoom = Number(localStorage.getItem(ZOOM_KEY)) || autoZoom();
+zoom = Number(localStorage.getItem(ZOOM_KEY)) || autoZoom();
 function applyZoom(z: number) {
   zoom = Math.min(1.5, Math.max(0.4, Math.round(z * 20) / 20));
   document.documentElement.style.setProperty('--z', String(zoom));
@@ -517,6 +538,14 @@ $('#zoom-in').onclick = () => {
   localStorage.setItem(ZOOM_KEY, String(zoom));
 };
 $('#render-mode').onclick = () => setRenderMode(renderMode === '3d' ? '2d' : '3d');
+const qb = $('#quality');
+qb.textContent = eco ? 'ÉCO' : 'HD';
+qb.title = eco ? 'Qualité éco (fluide sur petite TV) — cliquer pour passer en HD' : 'Qualité HD — cliquer pour passer en éco (petite TV, boîtier)';
+// l'anticrénelage se choisit à la création du contexte WebGL : on recharge (la partie reprend toute seule)
+qb.onclick = () => {
+  localStorage.setItem(QUALITY_KEY, eco ? 'hd' : 'eco');
+  location.reload();
+};
 $('#mute').onclick = () => {
   unlockAudio();
   $('#mute').textContent = toggleMute() ? '🔇' : '🔊';
@@ -526,7 +555,7 @@ document.addEventListener('pointerdown', unlockAudio, { once: false });
 // Télécommande (Android TV, clavier) : une touche suffit pour activer le son,
 // et les flèches déplacent le focus entre les boutons (OK / Entrée pour cliquer).
 document.addEventListener('keydown', unlockAudio);
-if (/CasinholicTV/.test(navigator.userAgent)) document.documentElement.classList.add('tv-app');
+if (isTvApp) document.documentElement.classList.add('tv-app');
 
 mountLogo($('#logo'));
 initPixi();

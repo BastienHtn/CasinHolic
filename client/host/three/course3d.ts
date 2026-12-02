@@ -6,7 +6,7 @@ import { canvasTexture, casinoLights, disposeTree, makeView, mat, mesh, Shards }
 import { Stage3D, type View3D } from './stage3d.ts';
 
 const LANE_W = 1.5;
-const LEN = 26; // distance départ → arrivée
+const LEN = 44; // distance départ → arrivée (≈ 2,75 unités/s pour le gagnant : ça galope)
 const X0 = 0;
 const X1 = X0 + LEN;
 const laneZ = (i: number) => -(HORSES.length - 1 - i) * LANE_W; // couloir 0 au fond, 5 devant
@@ -359,7 +359,7 @@ export class Course3DScene extends CourseScene {
       const p = this.progress[i];
       const v = Math.max(0, p - this.prev[i]) / Math.max(dt, 0.001);
       this.prev[i] = p;
-      this.spd[i] += (Math.min(1.2, v * 10) - this.spd[i]) * Math.min(1, dt * 3);
+      this.spd[i] += (Math.min(1.2, (v * LEN) / 2.6) - this.spd[i]) * Math.min(1, dt * 3);
       const h = this.h3[i];
       const x = X0 + p * LEN;
       h.g.position.x = x;

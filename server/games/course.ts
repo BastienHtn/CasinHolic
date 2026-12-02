@@ -2,13 +2,13 @@ import { HORSES, HORSE_TIERS, LIMITS, type Payout } from '../../shared/game-data
 import { rand, randInt, shuffle, weighted } from '../util.ts';
 import { clampInt, type Game, type Player, type Room } from './game.ts';
 
-const STEPS = 30;
-const WINNER_TIME = 13; // secondes
+const STEPS = 40; // plus de changements de rythme sur une course plus longue
+const WINNER_TIME = 16; // secondes
 
 interface Race { order: number[]; times: number[]; profiles: number[][]; duration: number }
 
 /** Génère une course : ordre d'arrivée tiré selon les cotes, puis des profils de vitesse avec rebondissements. */
-function generateRace(probs: number[]): Race {
+export function generateRace(probs: number[]): Race {
   const left = HORSES.map((_, i) => i);
   const order: number[] = [];
   while (left.length) {

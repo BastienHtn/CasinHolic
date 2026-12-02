@@ -25,12 +25,13 @@ export class Stage3D {
   s = 1;
   wpx = 1;
   hpx = 1;
-  constructor(host: HTMLElement) {
+  /** eco = petit GPU (Google TV…) : ni anticrénelage ni ombres portées. */
+  constructor(host: HTMLElement, eco = false) {
     this.el = host;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !eco, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio));
     this.renderer.setClearColor(0x000000, 0);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !eco;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -40,7 +41,8 @@ export class Stage3D {
   }
 
   /** Taille du conteneur + letterbox (mêmes valeurs que pour le monde Pixi). */
-  layout(wpx: number, hpx: number, ox: number, oy: number, s: number) {
+  layout(wpx: number, hpx: number, ox: number, oy: number, s: number, pixelRatio?: number) {
+    if (pixelRatio && Math.abs(pixelRatio - this.renderer.getPixelRatio()) > 1e-3) this.renderer.setPixelRatio(pixelRatio);
     this.wpx = wpx;
     this.hpx = hpx;
     this.ox = ox;
