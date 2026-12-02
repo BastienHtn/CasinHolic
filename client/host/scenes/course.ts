@@ -10,6 +10,55 @@ const START_X = 400;
 const FINISH_X = 1480;
 const laneY = (i: number) => LANE_TOP + i * LANE_H + LANE_H / 2;
 
+const COATS = ['#6b3a1e', '#2a1c14', '#c9a77a', '#8b4513', '#e8e0d0', '#4a2a14'];
+
+/** Cheval de course de profil (tourné vers la droite) avec son jockey ; les pattes sont animées par gallop(). */
+function drawHorse(coat: string, silk: string) {
+  const c = new Container();
+  const dark = '#1a120c';
+  const legs: Graphics[] = [];
+  // pattes (pivot à la hanche / l'épaule), dessinées derrière le corps
+  for (const [x, back] of [[-20, true], [-12, false], [18, true], [26, false]] as [number, boolean][]) {
+    const l = new Graphics();
+    l.roundRect(-4, 0, 8, 30, 4).fill(back ? shade(coat) : coat);
+    l.rect(-5, 26, 10, 6).fill(dark);
+    l.position.set(x, 8);
+    c.addChild(l);
+    legs.push(l);
+  }
+  const g = new Graphics();
+  // queue
+  g.moveTo(-34, -6).quadraticCurveTo(-56, -2, -50, 22).quadraticCurveTo(-44, 6, -32, 2).closePath().fill(dark);
+  // corps
+  g.ellipse(0, 0, 36, 17).fill(coat);
+  // encolure et tête
+  g.moveTo(22, -8).lineTo(38, -34).lineTo(50, -30).lineTo(34, 4).closePath().fill(coat);
+  g.moveTo(38, -36).lineTo(62, -24).lineTo(58, -16).lineTo(40, -22).closePath().fill(coat);
+  g.moveTo(40, -36).lineTo(44, -46).lineTo(47, -35).closePath().fill(coat);
+  g.moveTo(30, -26).lineTo(40, -38).lineTo(36, -18).closePath().fill(dark); // crinière
+  g.circle(49, -29, 2.2).fill('#000');
+  // selle et jockey (casaque aux couleurs du couloir)
+  g.roundRect(-10, -18, 22, 7, 3).fill('#3b2410');
+  g.moveTo(-6, -16).lineTo(10, -16).lineTo(14, -40).lineTo(0, -42).closePath().fill(silk);
+  g.circle(10, -48, 8).fill('#dcb55e');
+  g.moveTo(1, -50).quadraticCurveTo(10, -62, 19, -50).closePath().fill(silk);
+  g.moveTo(12, -34).lineTo(30, -26).stroke({ width: 4, color: silk, cap: 'round' });
+  c.addChild(g);
+  (c as any).legs = legs;
+  c.scale.set(1.35);
+  return c;
+}
+const shade = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number) => Math.round(v * 0.72);
+  return `#${((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0')}`;
+};
+/** Pattes au galop : les paires avant / arrière se croisent. */
+function gallop(horse: Container, phase: number, amp: number) {
+  const legs: Graphics[] = (horse as any).legs ?? [];
+  legs.forEach((l, k) => (l.rotation = Math.sin(phase + (k < 2 ? 0 : Math.PI) + (k % 2) * 0.9) * 0.7 * amp));
+}
+
 export class CourseScene extends Scene {
   horses: Container[] = [];
   laneGlow = new Graphics();
@@ -33,14 +82,14 @@ export class CourseScene extends Scene {
     HORSES.forEach((h, i) => {
       const c = new Container();
       const dust = new Graphics().ellipse(-30, 30, 34, 8).fill({ color: '#000', alpha: 0.25 });
-      const horse = new Text({ text: '🏇', style: { fontFamily: EMOJI_FONT, fontSize: 74 } });
-      horse.anchor.set(0.5);
-      horse.scale.x = -1;
-      const bib = new Graphics().circle(0, 0, 17).fill(h.color).stroke({ width: 3, color: '#fff' });
-      bib.position.set(-8, 4);
-      const num = txt(String(i + 1), { fontFamily: TITLE_FONT, fontSize: 18, fill: '#111' });
-      num.position.set(-8, 4);
-      c.addChild(dust, horse, bib, num);
+      // cheval dessiné en formes (pas d'emoji : certaines TV n'ont pas la police emoji)
+      const horse = drawHorse(COATS[i % COATS.length], h.color);
+      const bib = new Graphics().circle(0, 0, 14).fill(h.color).stroke({ width: 3, color: '#fff' });
+      bib.position.set(-6, 2);
+      const num = txt(String(i + 1), { fontFamily: TITLE_FONT, fontSize: 15, fill: '#111' });
+      num.position.set(-6, 2);
+      horse.addChild(bib, num);
+      c.addChild(dust, horse);
       c.position.set(START_X, laneY(i));
       (c as any).horse = horse;
       this.horses.push(c);
@@ -107,6 +156,10 @@ export class CourseScene extends Scene {
       anyWinner ? sfx.bigWin() : sfx.lose();
     }
     this.renderHud(s);
+    if (g.phase === 'race') {
+      this.rankKey = '';
+      this.updateRanking();
+    }
   }
 
   private reset() {
@@ -162,7 +215,10 @@ export class CourseScene extends Scene {
     this.t += dt;
     this.fx.update(dt);
     if (!this.race) {
-      this.horses.forEach((h, i) => ((h as any).horse.y = Math.sin(this.t * 3 + i) * 3));
+      this.horses.forEach((h, i) => {
+        (h as any).horse.y = Math.sin(this.t * 3 + i) * 3;
+        gallop((h as any).horse, this.t * 2 + i, 0.12);
+      });
       return;
     }
     const el = (performance.now() - this.raceStart) / 1000;
@@ -191,6 +247,7 @@ export class CourseScene extends Scene {
       h.x = START_X + Math.min(p, 1.06) * (FINISH_X - START_X);
       (h as any).horse.y = Math.sin(this.t * 22 + i * 1.3) * (p < 1 ? 7 : 2);
       (h as any).horse.rotation = Math.sin(this.t * 22 + i) * 0.05;
+      gallop((h as any).horse, this.t * 16 + i * 1.7, p < 1 ? 1 : 0.15);
       if (p < 1 && speed > 0 && Math.random() < 0.3) this.fx.burst(h.x - 40, h.y + 30, { count: 1, colors: ['#e0b080', '#a8743e'], shape: 'circle', speed: [30, 90], angle: [Math.PI * 0.9, Math.PI * 1.2], gravity: -40, size: [6, 14], life: [0.3, 0.7] });
       if (p >= 1 && !this.finished.has(i)) {
         this.finished.add(i);

@@ -27,6 +27,14 @@ import { Pachinko3DScene } from './three/pachinko3d.ts';
 import { BarScene, GuichetScene } from './scenes/quick.ts';
 import { Bar3DScene, Guichet3DScene } from './three/quick3d.ts';
 
+// Diagnostic : ?webgl1 simule un appareil sans WebGL 2 (certaines WebView d'Android TV).
+if (new URLSearchParams(location.search).has('webgl1')) {
+  const orig = HTMLCanvasElement.prototype.getContext;
+  (HTMLCanvasElement.prototype as any).getContext = function (this: HTMLCanvasElement, type: string, ...args: any[]) {
+    return type === 'webgl2' ? null : (orig as any).call(this, type, ...args);
+  };
+}
+
 // Temps réel strict : pas de « lissage » qui ralentit les animations quand l'onglet rame.
 gsap.ticker.lagSmoothing(0);
 
@@ -47,6 +55,7 @@ type RenderMode = '3d' | '2d';
 const qsMode = new URLSearchParams(location.search).get('rendu');
 let renderMode: RenderMode = (qsMode === '2d' || qsMode === '3d' ? qsMode : (localStorage.getItem('casinholic-render') as RenderMode)) || '3d';
 let stage3d: Stage3D | null = null;
+let stage3dError = '';
 
 // Qualité : « éco » pour les petits processeurs graphiques (Google TV, boîtiers Android) —
 // moins de pixels calculés, pas d'anticrénelage ni d'ombres, 30 images/s.
@@ -84,6 +93,7 @@ async function initPixi() {
       stage3d = new Stage3D($('#canvas3d'), eco);
     } catch (e) {
       console.warn('3D indisponible, rendu 2D', e);
+      stage3dError = String((e as Error)?.message ?? e);
     }
   }
   if (!stage3d) renderMode = '2d';
@@ -121,7 +131,7 @@ function layout() {
 function updateRenderButton() {
   const b = $('#render-mode');
   b.textContent = renderMode === '3d' ? '3D' : '2D';
-  b.title = stage3d ? `Rendu ${renderMode.toUpperCase()} — cliquer pour passer en ${renderMode === '3d' ? '2D' : '3D'}` : 'WebGL indisponible : rendu 2D';
+  b.title = stage3d ? `Rendu ${renderMode.toUpperCase()} — cliquer pour passer en ${renderMode === '3d' ? '2D' : '3D'}` : `3D indisponible sur cet appareil : rendu 2D${stage3dError ? ` (${stage3dError})` : ''}`;
   (b as HTMLButtonElement).disabled = !stage3d;
 }
 
