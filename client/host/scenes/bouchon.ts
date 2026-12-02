@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import gsap from 'gsap';
 import { LIMITS } from '../../../shared/game-data.ts';
 import { sfx } from '../sfx.ts';
+import { sx } from '../../shared/soft.ts';
 import { Scene, TITLE_FONT, esc, txt, type Ctx } from './base.ts';
 
 const BX = 800;
@@ -123,7 +124,7 @@ export class BouchonScene extends Scene {
     this.multText.text = '×1.00';
     this.multText.style.fill = '#fdf6e3';
     this.multText.scale.set(1);
-    this.sub.text = `MISEZ 1 À ${LIMITS.bouchonBet} GORGÉES`;
+    this.sub.text = sx(`MISEZ 1 À ${LIMITS.bouchonBet} GORGÉES`);
     this.seenCashed.clear();
     this.floaters.removeChildren().forEach((c) => c.destroy());
   }

@@ -18,6 +18,7 @@ export class SlotsGame implements Game {
   order: string[] = [];
   turn = 0;
   cagnotte: Record<string, number> = {};
+  startChips: Record<string, number> = {};
   votes = new Map<string, 'win' | 'lose'>();
   last: SpinResult | null = null;
   spinMs = 0;
@@ -37,7 +38,13 @@ export class SlotsGame implements Game {
 
   start() {
     this.order = shuffle(this.room.active.map((p) => p.id));
-    this.order.forEach((id) => (this.cagnotte[id] = 0));
+    // mode soft : la cagnotte de chacun démarre à son total de jetons de la soirée → le « leader » de la
+    // machine à sous est le 1er du classement général, et le 777 lui vole la moitié de son total.
+    this.order.forEach((id) => {
+      const p = this.room.player(id);
+      this.startChips[id] = this.room.soft && p ? p.chips : 0;
+      this.cagnotte[id] = this.startChips[id];
+    });
     this.turn = -1;
     this.nextTurn();
   }
@@ -101,16 +108,18 @@ export class SlotsGame implements Game {
           this.cagnotte[leader] -= steal;
           r.gain = steal;
           r.stolenFrom = leader;
-          r.label = `JACKPOT ! ${p.name} vole ${steal} gorgées à ${this.room.player(leader)?.name}`;
+          p.stats.stolen += steal;
+          r.label = `JACKPOT ! ${p.name} vole ${steal} ${this.room.soft ? 'jetons' : 'gorgées'} à ${this.room.player(leader)?.name}${this.room.soft ? ', 1er du classement' : ''}`;
         } else {
           r.gain = this.room.scale(6, true);
           r.label = `JACKPOT ! +${r.gain} dans la cagnotte`;
         }
       } else if (a === 'skull') {
         r.kind = 'skull';
-        const half = Math.ceil(this.cagnotte[p.id] / 2);
+        const half = Math.ceil(Math.max(0, this.cagnotte[p.id]) / 2);
         this.cagnotte[p.id] -= half;
-        r.drink = half || this.room.scale(1);
+        // en soft la moitié perdue suffit (pas de double peine) ; cagnotte vide = -1
+        r.drink = this.room.soft ? (half ? 0 : 1) : half || this.room.scale(1);
         r.label = half ? `TRIPLE CRÂNE ! ${p.name} boit la moitié de sa cagnotte (${half})` : `TRIPLE CRÂNE ! Cagnotte vide… ${r.drink} gorgées quand même`;
       } else if (a === 'beer') {
         r.kind = 'beer';
@@ -130,7 +139,7 @@ export class SlotsGame implements Game {
       }
       if (beers) {
         r.drink = this.room.scale(beers);
-        r.label = (r.kind === 'pair' ? r.label + ' — mais ' : '') + `${beers} 🍺 : ${p.name} boit ${r.drink}`;
+        r.label = (r.kind === 'pair' ? r.label + ' — mais ' : '') + `${beers}× 🍺 : ${p.name} ${this.room.soft ? `perd ${r.drink} jeton${r.drink > 1 ? 's' : ''}` : `boit ${r.drink}`}`;
         if (r.kind === 'nothing') r.kind = 'beer';
       }
     }
@@ -154,13 +163,13 @@ export class SlotsGame implements Game {
     this.cagnotte[p.id] += r.gain;
     if (r.gain) p.stats.wins++;
     p.stats.bestGain = Math.max(p.stats.bestGain, r.gain);
-    if (r.drink) this.room.drinkRaw(p, r.drink);
+    if (r.drink) this.drink(p, r.drink);
     const won = r.gain > 0;
     for (const [vid, v] of this.votes) {
       const ok = (v === 'win') === won;
       this.voteResults[vid] = ok;
       const voter = this.room.player(vid);
-      if (!ok && voter) this.room.lose(voter, 1);
+      if (!ok && voter) this.drink(voter, this.room.scale(1));
       this.room.fx(voter, ok ? 'win' : 'lose');
     }
     this.room.fx(p, won ? 'win' : r.drink ? 'lose' : 'neutral');
@@ -180,8 +189,11 @@ export class SlotsGame implements Game {
         this.cagnotte[p.id] += g;
         this.room.toast(`🎲 Quitte ou double gagné ! ${p.name} : +${g} de plus`);
       } else {
-        this.cagnotte[p.id] = Math.max(0, this.cagnotte[p.id] - g);
-        this.room.drinkRaw(p, g);
+        if (this.room.soft) this.cagnotte[p.id] -= g;
+        else {
+          this.cagnotte[p.id] = Math.max(0, this.cagnotte[p.id] - g);
+          this.room.drinkRaw(p, g);
+        }
         this.room.toast(`🎲 Raté ! ${p.name} perd ses ${g} gorgées et les boit`);
       }
       this.room.fx(p, this.coin ? 'win' : 'lose');
@@ -195,8 +207,23 @@ export class SlotsGame implements Game {
     this.room.after(ms, () => this.nextTurn(), true);
   }
 
+  /** Le joueur « boit » : en soft, ses jetons partent de sa cagnotte (qui contient tout son total). */
+  private drink(p: Player, n: number) {
+    if (this.room.soft) this.cagnotte[p.id] = (this.cagnotte[p.id] ?? 0) - n;
+    else this.room.drinkRaw(p, n);
+  }
+
   private finale() {
     this.phase = 'final';
+    if (this.room.soft) {
+      for (const id of this.order) {
+        const p = this.room.player(id);
+        if (!p) continue;
+        p.chips = this.startChips[id];
+        this.room.chipsDelta(p, this.cagnotte[id] - this.startChips[id]);
+      }
+      return this.room.gameDone();
+    }
     for (const id of this.order) {
       const p = this.room.player(id);
       if (p) p.toGive += this.cagnotte[id];

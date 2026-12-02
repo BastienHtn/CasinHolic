@@ -138,6 +138,7 @@ export class PachinkoGame implements Game {
       // ex aequo = même place
       const rank = i > 0 && this.scores[id] === this.scores[ids[i - 1]] ? this.results[ids[i - 1]].rank : i;
       const p = this.room.player(id);
+      if (p) p.stats.pachinkoBest = Math.max(p.stats.pachinkoBest, this.scores[id]);
       let give = 0;
       if (p && rank < PODIUM_SIPS.length && this.scores[id] > 0) {
         give = this.room.win(p, PODIUM_SIPS[rank]);

@@ -1,4 +1,4 @@
-import { HORSES, HORSE_TIERS, LIMITS, type Payout } from '../../shared/game-data.ts';
+import { HORSES, HORSE_TIERS, LIMITS, SOFT_CULSEC, type Payout } from '../../shared/game-data.ts';
 import { rand, randInt, shuffle, weighted } from '../util.ts';
 import { clampInt, type Game, type Player, type Room } from './game.ts';
 
@@ -108,7 +108,9 @@ export class CourseGame implements Game {
       if (!p) continue;
       if (b.horse === winner) {
         const pay = this.odds[winner].payout;
-        if (pay === 'culsec') this.outcome[id] = { give: 0, drink: 0, culsec: this.room.winCulSec(p) };
+        // mode soft : pas de cul sec, le gros outsider paie SOFT_CULSEC × la mise
+        if (pay === 'culsec' && this.room.soft) this.outcome[id] = { give: this.room.win(p, b.amount * SOFT_CULSEC), drink: 0, culsec: 0 };
+        else if (pay === 'culsec') this.outcome[id] = { give: 0, drink: 0, culsec: this.room.winCulSec(p) };
         else this.outcome[id] = { give: this.room.win(p, b.amount * pay), drink: 0, culsec: 0 };
         this.room.fx(p, 'win');
       } else {

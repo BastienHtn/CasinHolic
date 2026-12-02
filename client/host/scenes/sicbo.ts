@@ -13,7 +13,9 @@ export const TABLE = { x: 40, y: 150, w: 840, h: 710 };
 const PRESENT = [0, 1, 2].map((i) => ({ x: 360 + i * 90, y: 690 }));
 const CUP_REST = { x: 740, y: 520 };
 const CUP_MID = { x: 460, y: 500 };
-const THROW_AT = { x: 360, y: 470 };
+// le gobelet se vide légèrement à droite du centre, en hauteur : la bouche lâche les dés au-dessus du centre du tapis
+const THROW_AT = { x: 600, y: 560 };
+const THROW_H = 230;
 
 export interface DieKin { x: number; y: number; h: number; rot: number; face: number; visible: boolean; tumble: number; axis: number }
 export interface CupKin { x: number; y: number; h: number; tilt: number; lid: number; lidLift: number; shake: number }
@@ -138,9 +140,9 @@ export class SicBoScene extends Scene {
     if (t >= ROLL.throw) {
       const k = easeIO(seg(t, ROLL.throw, ROLL.throw + 0.45));
       const back = easeIO(seg(t, 5.9, 6.9));
-      x = lerp(lerp(CUP_MID.x, THROW_AT.x + 60, k), CUP_REST.x, back);
+      x = lerp(lerp(CUP_MID.x, THROW_AT.x, k), CUP_REST.x, back);
       y = lerp(lerp(CUP_MID.y, THROW_AT.y, k), CUP_REST.y, back);
-      h = lerp(lerp(130, 150, k), 0, back);
+      h = lerp(lerp(130, THROW_H, k), 0, back);
       tilt = lerp(k * 2.05, 0, back);
       lidLift = seg(t, ROLL.throw + 0.05, ROLL.throw + 0.35) * (1 - back);
     }
@@ -204,13 +206,14 @@ export class SicBoScene extends Scene {
     return { x: c.x - Math.sin(c.tilt) * CUP_H, y: c.y, h: c.h + Math.cos(c.tilt) * CUP_H };
   }
   protected exitPoint() {
-    return { x: THROW_AT.x - 70, y: THROW_AT.y + 20, h: 210 };
+    // bouche du gobelet basculé (x − sin(2,05)·CUP_H, h + cos(2,05)·CUP_H) : au-dessus du centre
+    return { x: THROW_AT.x - Math.sin(2.05) * CUP_H, y: THROW_AT.y + 6, h: THROW_H + Math.cos(2.05) * CUP_H };
   }
 
   private pickLanding() {
     const spots: { x: number; y: number; rot: number; axis: number }[] = [];
     while (spots.length < 3) {
-      const s = { x: 330 + Math.random() * 300, y: 560 + Math.random() * 140, rot: (Math.random() - 0.5) * 0.7, axis: Math.floor(Math.random() * 3) };
+      const s = { x: 345 + Math.random() * 230, y: 585 + Math.random() * 105, rot: (Math.random() - 0.5) * 0.7, axis: Math.floor(Math.random() * 3) };
       if (spots.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > 95)) spots.push(s);
     }
     return spots.sort((a, b) => a.x - b.x);

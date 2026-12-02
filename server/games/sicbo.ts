@@ -1,4 +1,4 @@
-import { LIMITS } from '../../shared/game-data.ts';
+import { LIMITS, SOFT_CULSEC } from '../../shared/game-data.ts';
 import { SICBO_BETS, SICBO_ROLL_MS, diceTotal, isTriple, sicboPay } from '../../shared/sicbo.ts';
 import { pick, randInt } from '../util.ts';
 import { clampInt, type Game, type Player, type Room } from './game.ts';
@@ -92,7 +92,8 @@ export class SicBoGame implements Game {
       if (!list?.length) continue;
       const o: Outcome = { drink: 0, give: 0, culsec: 0, details: [] };
       for (const b of list) {
-        const pay = sicboPay(b.key, d);
+        const raw = sicboPay(b.key, d);
+        const pay = raw === 'culsec' && this.room.soft ? SOFT_CULSEC : raw;
         if (pay === 'culsec') {
           o.culsec += this.room.winCulSec(p);
           o.details.push({ key: b.key, amount: b.amount, win: true, value: 0 });

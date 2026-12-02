@@ -91,7 +91,7 @@ Installation sur la TV : activer les « sources inconnues », puis installer `ca
 ```
 server/            Node + Socket.IO, fait autorité (tirages crypto, règles, minuteurs)
   room.ts          salon, joueurs, déroulé de la soirée, distribution, événements, stats
-  games/*.ts       roulette, slots, bouchon, course, blackjack, sicbo, pachinko (une machine à états chacun)
+  games/*.ts       roulette, slots, bouchon, course, blackjack, sicbo, pachinko, quick (guichet + bar)
 shared/            données communes (roue, paris, symboles, chevaux, événements)
 client/host/       écran TV : PixiJS (WebGL) + GSAP + sons synthétisés WebAudio
   scenes/*.ts      une scène Pixi par jeu (scène virtuelle 1600×900 mise à l'échelle) : rendu 2D
@@ -111,6 +111,29 @@ jusqu'à 17. Plus proche de 21 que la banque (ou banque qui saute) = tu distribu
 (As + 10/figure d'entrée) = tu distribues ta mise ×2 ; égalité = rien ; perdu ou plus de 21 = tu bois ta mise.
 Règles dans shared/blackjack.ts (BJ_PAY, DEALER_STANDS). Avec 2 mains par défaut, la table ajoute
 environ 3 à 4 gorgées au plus gros buveur de la soirée.
+
+### Mode soft (sans alcool)
+
+Bouton **Classique / Soft** dans les réglages du salon. En soft, chacun démarre avec 30 jetons (`SOFT_START`) et
+joue pour soi : les gains ajoutent des jetons, les mises perdues en retirent, personne ne donne rien à personne
+(pas de distribution) et il n'y a pas d'événements surprise. Les « culs secs » deviennent un gain ×8 la mise
+(`SOFT_CULSEC` : plein de la roulette, triple / 4 / 17 au sic bo, gros outsider de la course, qui se démarque ainsi
+du ×4 suivant). La machine à sous ferme toujours la soirée : chaque cagnotte y démarre au total de jetons du joueur,
+et le 777 vole la moitié de celle du 1er du classement — seule interaction entre joueurs. Fin de soirée : classement
+au total de jetons et titres liés aux jeux (Gros Coup, Veinard, Flambeur, Mécène, Voleur, Roi de la Roulette, Jockey
+d'Or, Seigneur des Dés…). Les textes « gorgées » des écrans sont réécrits en « jetons » par `shared/soft-text.ts`.
+
+### Le Guichet et Le Bar (jeux de rapidité)
+
+Le premier qui réussit gagne 3 gorgées à distribuer (3 jetons en mode soft), les autres rien
+(`server/games/quick.ts`, données dans `shared/quick.ts`). Le serveur valide chaque geste et envoie la progression
+de chacun en direct à la TV (message `live`).
+- **Le Guichet 💵** : le croupier pousse ses jetons sur le comptoir et annonce une somme ; sur le téléphone, on fait
+  glisser des liasses (1, 2, 5, 10, 20, 50 €) vers le comptoir en haut jusqu'à la somme exacte (toucher un billet posé
+  le reprend).
+- **Le Bar 🍹** : un client s'accoude au comptoir et commande un cocktail en couches ; on verse les bouteilles
+  (Curaçao, Vodka, Whisky, Rhum, Coca, Jus d'orange) du bas vers le haut. Une mauvaise couche gâche le verre.
+  3 couches au début, jusqu'à 6 au fil des manches.
 
 ### Le Sic Bo
 

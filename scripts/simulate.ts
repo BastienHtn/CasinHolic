@@ -43,6 +43,8 @@ host.on('state', (s) => {
     log('FINAL', JSON.stringify(s.final.titles.map((t: any) => [t.title, s.players.find((p: any) => p.id === t.id)?.name, t.value])));
     log(`MAX bues=${Math.max(...s.players.map((p: any) => p.stats.drunk))} MOY=${Math.round(s.players.reduce((a: number, p: any) => a + p.stats.drunk, 0) / s.players.length)}`);
     for (const p of s.players) log(`  ${p.name}: bues=${p.stats.drunk} données=${p.stats.given} misées=${p.stats.staked} culsecs=${p.stats.culsecReceived}`);
+    if (s.settings.soft) for (const p of s.players) log(`  ${p.name}: JETONS=${p.chips} gagnés=${p.stats.gained} perdus=${p.stats.lost} parJeu=${JSON.stringify(p.stats.byGame)}`);
+    log('PLAN', s.plan.map((t: any) => t.game).join(' > '));
     process.exit(0);
   }
 });
@@ -128,6 +130,33 @@ function bot(name: string, code: string) {
           }, JOIN ? 100 : 400);
         }
       }
+      if ((g.id === 'guichet' || g.id === 'bar') && g.phase === 'play' && !releaseAt) {
+        // chacun joue à sa vitesse : un billet / une bouteille toutes les 0,6 à 1,6 s, avec des erreurs
+        releaseAt = 1;
+        const speed = 600 + Math.random() * 1000;
+        const round = g.round;
+        let bills: number[] = [];
+        let k = 0;
+        const iv = setInterval(() => {
+          const cur = latest?.game ?? g;
+          if (cur.phase !== 'play' || cur.round !== round) {
+            clearInterval(iv);
+            releaseAt = 0;
+            return;
+          }
+          if (g.id === 'guichet') {
+            const left = g.target - bills.reduce((a, b) => a + b, 0);
+            const v = [50, 20, 10, 5, 2, 1].find((b) => b <= left) ?? 1;
+            bills = Math.random() < 0.15 && bills.length ? bills.slice(0, -1) : [...bills, v];
+            act('cash:set', { bills });
+          } else {
+            const right = g.target[k];
+            const b = Math.random() < 0.12 ? pick(['curacao', 'vodka', 'whisky', 'rhum', 'coca', 'jus']) : right;
+            act('bar:pour', { bottle: b });
+            k = b === right ? k + 1 : 0;
+          }
+        }, speed);
+      }
       if (g.id === 'course' && g.phase === 'bet' && !g.locked) {
         act('course:bet', { horse: Math.floor(Math.random() * 6), amount: 1 + Math.floor(Math.random() * 5) });
         act('course:lock');
@@ -147,9 +176,10 @@ if (!JOIN) host.emit('host:create', {}, async (r: any) => {
   if (process.argv.includes('--quick')) host.emit('host:action', { type: 'host:settings', data: { tables: [{ game: 'slots', rounds: 2, enabled: true }] } });
   const only = process.argv.indexOf('--only');
   if (only > 0) {
-    const games = ['roulette', 'bouchon', 'course', 'blackjack', 'slots', 'sicbo', 'pachinko'];
+    const games = ['roulette', 'bouchon', 'course', 'blackjack', 'slots', 'sicbo', 'pachinko', 'guichet', 'bar'];
     host.emit('host:action', { type: 'host:settings', data: { tables: games.map((g) => ({ game: g, rounds: 2, enabled: g === process.argv[only + 1] })) } });
   }
+  if (process.argv.includes('--soft')) host.emit('host:action', { type: 'host:settings', data: { soft: true } });
   await wait(300);
   host.emit('host:action', { type: 'host:start' });
   // on accélère les écrans d'intro / fin de table

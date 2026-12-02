@@ -1,6 +1,7 @@
 import { Container, Text, type TextStyleOptions } from 'pixi.js';
 import { Particles } from '../particles.ts';
 import { avatarHtml } from '../../../shared/avatars.ts';
+import { sx } from '../../shared/soft.ts';
 export { avatarHtml };
 
 export const W = 1600;
@@ -15,7 +16,7 @@ export interface Ctx {
 }
 
 export function txt(text: string, style: TextStyleOptions = {}) {
-  const t = new Text({ text, style: { fill: '#fdf6e3', fontFamily: TEXT_FONT, fontSize: 24, ...style } });
+  const t = new Text({ text: sx(text), style: { fill: '#fdf6e3', fontFamily: TEXT_FONT, fontSize: 24, ...style } });
   t.anchor.set(0.5);
   return t;
 }

@@ -1,5 +1,7 @@
 import { LIMITS, type GameId } from '../../shared/game-data.ts';
 import { diceHtml, dieHtml } from './die.ts';
+import { billHtml, bundleHtml, glassHtml } from './quick-html.ts';
+import { BOTTLES, QUICK_PRIZE } from '../../shared/quick.ts';
 
 /**
  * Règles illustrées de chaque mini-jeu.
@@ -219,6 +221,46 @@ export const RULES: Record<GameId, RuleStep[]> = {
         <div class="rv-step" style="--h:2"><b>🥈</b><small>donne 2 🍺</small></div>
         <div class="rv-step" style="--h:4"><b>🥇</b><small>donne 3 🍺</small></div>
         <div class="rv-step" style="--h:1"><b>🥉</b><small>donne 1 🍺</small></div></div>`,
+    },
+  ],
+  guichet: [
+    {
+      icon: '🤵',
+      title: 'Le croupier annonce une somme',
+      short: 'Il pose ses jetons sur le comptoir et réclame un montant, par exemple 37 €.',
+      visual: `<div class="rv">${col('<div class="rv-big">🤵</div>', '<div class="rv-cap">« Ça fera 37 € ! »</div>')}${arrow()}${col(`<div class="rv-mult">37 €</div>`)}</div>`,
+    },
+    {
+      icon: '👆',
+      title: 'Fais glisser les liasses vers le haut',
+      short: 'En bas de ton tél : des liasses de 1, 2, 5, 10, 20 et 50 €. Glisse-les vers le comptoir en haut jusqu’à la somme exacte. Trop ? Touche un billet posé pour le reprendre.',
+      visual: `<div class="rv">${phone(`<div class="rv-cap" style="font-size:12px">comptoir</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:center">${billHtml(20, 44)}${billHtml(10, 44)}${billHtml(5, 44)}${billHtml(2, 44)}</div><div class="rv-cap" style="font-size:20px;color:var(--gold)">37 €</div><div style="display:flex;gap:4px">${bundleHtml(50, 40)}${bundleHtml(10, 40)}${bundleHtml(1, 40)}</div>`)}${arrow('glisse vers le haut')}${col('<div class="rv-big">💵</div>')}</div>`,
+    },
+    {
+      icon: '⚡',
+      title: 'Le plus rapide gagne',
+      short: `Le premier à poser la somme exacte DISTRIBUE ${QUICK_PRIZE} gorgées. Les autres : rien du tout.`,
+      visual: `<div class="rv">${col('<div class="rv-cap">1er · 2,4 s</div>', win(`tu DONNES ${QUICK_PRIZE} 🍺`))}${col('<div class="rv-cap">les autres</div>', '<div class="rv-tag">rien</div>')}</div>`,
+    },
+  ],
+  bar: [
+    {
+      icon: '🧑',
+      title: 'Un client commande un cocktail',
+      short: 'Tu es le barman. Le client montre son cocktail : des couches de couleur empilées, à servir du BAS vers le HAUT.',
+      visual: `<div class="rv">${col('<div class="rv-big">🧑</div>', '<div class="rv-cap">« Comme ça, s’il vous plaît ! »</div>')}${arrow()}${col(glassHtml(['jus', 'rhum', 'curacao'], 3, 70), '<div class="rv-cap">orange → jaune → bleu</div>')}</div>`,
+    },
+    {
+      icon: '🍾',
+      title: 'Verse les bouteilles dans l’ordre',
+      short: `Sur ton tél, touche les bouteilles : ${BOTTLES.map((b) => b.name).join(', ')}. Une mauvaise couche gâche le verre : on recommence à zéro !`,
+      visual: `<div class="rv">${phone(`${glassHtml(['jus', 'rhum'], 3, 46, ['jus', 'rhum', 'curacao'])}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">${BOTTLES.map((b) => `<span style="width:30px;height:30px;border-radius:8px;background:${b.color};border:2px solid #fff3"></span>`).join('')}</div>`)}${arrow('bon ordre')}${col(lose('mauvaise couche :<br>verre à refaire'))}</div>`,
+    },
+    {
+      icon: '⚡',
+      title: 'Le premier servi gagne',
+      short: `Le premier cocktail parfait DISTRIBUE ${QUICK_PRIZE} gorgées. Les autres : rien. Les cocktails s’allongent au fil des manches.`,
+      visual: `<div class="rv">${col(glassHtml(['coca', 'vodka', 'whisky', 'rhum'], 4, 60), win(`1er : tu DONNES ${QUICK_PRIZE} 🍺`))}${col('<div class="rv-cap">les autres</div>', '<div class="rv-tag">rien</div>')}</div>`,
     },
   ],
 };

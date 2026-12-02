@@ -6,6 +6,9 @@ import { BETS, GAME_INFO, HORSES, LIMITS, numberColor, payoutLabel, type GameId 
 import { SICBO_BETS, diceTotal, isTriple } from '../../shared/sicbo.ts';
 import { PACHI } from '../../shared/pachinko.ts';
 import { diceHtml, dieHtml } from '../shared/die.ts';
+import { applySoft } from '../shared/soft.ts';
+import { BILLS, BOTTLES, QUICK_PRIZE, billsTotal, bottle } from '../../shared/quick.ts';
+import { billHtml, bundleHtml, glassHtml } from '../shared/quick-html.ts';
 
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const main = $('#main');
@@ -44,6 +47,10 @@ const ui = {
   sbAmount: 1,
   pachiPower: 0.5,
   pachiT0: 0,
+  quickRound: '',
+  bills: [] as number[],
+  barLayers: [] as string[],
+  barWrong: false,
 };
 
 const socket = io({ transports: ['websocket', 'polling'] });
@@ -77,6 +84,7 @@ socket.on('connect', () => tryJoin());
 socket.on('state', (s: any) => {
   state = s;
   endsAtLocal = s.endsAt ? Date.now() + (s.endsAt - s.now) : 0;
+  applySoft(!!s.soft);
   render();
 });
 socket.on('kicked', () => {
@@ -144,7 +152,7 @@ function renderBar() {
   bar.classList.remove('hidden');
   const t = state.table;
   bar.innerHTML = `<span class="av">${avatarHtml(me.avatar, me.color, 38)}</span><div><div class="nm">${esc(me.name)}</div><div class="sub">${t && state.mode !== 'lobby' ? `${t.icon} ${t.name}` : 'Salon ' + state.code}</div></div>
-    <div class="right">${me.shield ? `<span class="pill">🛡️${me.shield}</span>` : ''}${me.immune ? '<span class="pill">👑</span>' : ''}<span class="pill timer hidden" id="tmr"></span></div>`;
+    <div class="right">${state.soft && state.mode !== 'lobby' ? `<span class="pill">${me.chips} 💰</span>` : ''}${me.shield ? `<span class="pill">🛡️${me.shield}</span>` : ''}${me.immune ? '<span class="pill">👑</span>' : ''}<span class="pill timer hidden" id="tmr"></span></div>`;
   // Rappel « à boire » : une fine bande collée sous la barre du haut, jamais par-dessus les boutons de jeu.
   // On peut continuer à jouer normalement et la valider quand on a bu.
   db.classList.add('hidden');
@@ -225,7 +233,7 @@ function pickScreen(): Screen {
           const mine = s.final.titles.filter((t: any) => t.id === s.me.id);
           return `<div class="center"><div class="title" style="margin:16px 0">🏆 Fin de soirée</div>
             ${mine.map((t: any) => `<div class="card"><div style="font-size:50px">${t.icon}</div><div class="title" style="font-size:22px">${t.title}</div><div class="muted">${t.value} ${t.desc}</div></div>`).join('') || '<p class="muted">Aucun titre cette fois… la prochaine sera la bonne !</p>'}
-            </div>${statsGrid()}<p class="center muted">Merci d’avoir joué. Buvez un grand verre d’eau 💧</p>`;
+            </div>${statsGrid()}<p class="center muted">${s.soft ? 'Merci d’avoir joué !' : 'Merci d’avoir joué. Buvez un grand verre d’eau 💧'}</p>`;
         },
       };
   }
@@ -234,6 +242,10 @@ function pickScreen(): Screen {
 
 function statsGrid() {
   const st = state.me.stats;
+  if (state.soft) {
+    const rank = [...state.players].sort((a: any, b: any) => b.chips - a.chips).findIndex((p: any) => p.id === state.me.id) + 1;
+    return `<div class="stat-grid"><div><b>${state.me.chips}</b>jetons au total</div><div><b>${rank}<sup>${rank === 1 ? 'er' : 'e'}</sup></b>au classement</div><div><b>${st.gained}</b>jetons gagnés</div><div><b>${st.lost}</b>jetons perdus</div></div>`;
+  }
   return `<div class="stat-grid"><div><b>${st.drunk}</b>gorgées bues</div><div><b>${st.given}</b>gorgées données</div><div><b>${st.staked}</b>gorgées misées</div><div><b>${st.culsecReceived}</b>culs secs reçus</div></div>`;
 }
 
@@ -384,6 +396,8 @@ function gameScreen(): Screen {
   if (id === 'blackjack') return blackjackScreen(g);
   if (id === 'sicbo') return sicboScreen(g);
   if (id === 'pachinko') return pachinkoScreen(g);
+  if (id === 'guichet') return guichetScreen(g);
+  if (id === 'bar') return barScreen(g);
   return courseScreen(g);
 }
 
@@ -822,6 +836,149 @@ function bindPachiSlider() {
   show();
 }
 
+// ------------------------------------------------------------ jeux de rapidité (guichet, bar)
+function quickReset(g: any) {
+  const k = `${g.id}-${g.round}`;
+  if (ui.quickRound !== k) {
+    ui.quickRound = k;
+    ui.bills = [];
+    ui.barLayers = [];
+    ui.barWrong = false;
+  }
+}
+
+function quickResult(g: any, head: string, extra = '') {
+  const w = g.winner ? state.players.find((p: any) => p.id === g.winner) : null;
+  return {
+    key: `q-res-${g.id}-${g.round}`,
+    html: () => `${head}<div class="center" style="margin-top:24px">
+      ${g.iWon ? `<div class="big-emoji">⚡</div><div class="title">Le plus rapide !</div><div class="verdict w">Tu distribues ${QUICK_PRIZE} 🍺</div><p class="muted">en ${(g.winMs / 1000).toFixed(1)} s</p>`
+        : w ? `<div style="margin:8px 0">${avatarHtml(w.avatar, w.color, 90)}</div><div class="title" style="color:${w.color}">${esc(w.name)}</div><p>a été plus rapide (${(g.winMs / 1000).toFixed(1)} s)</p><div class="verdict muted">Rien pour toi cette fois</div>`
+        : '<div class="big-emoji">⏱️</div><div class="title">Temps écoulé !</div><p class="muted">Personne n’a réussi</p>'}
+      ${extra}</div>`,
+  };
+}
+
+function guichetScreen(g: any): Screen {
+  quickReset(g);
+  const head = header(g, `Somme ${g.round}/${g.rounds}`);
+  if (g.phase === 'show')
+    return { key: `gu-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:50px"><div class="big-emoji">🤵</div><div class="title">Le croupier arrive…</div><p class="muted">Prépare tes doigts : glisse les liasses vers le haut !</p></div>` };
+  if (g.phase === 'result') return quickResult(g, head);
+  return {
+    key: `gu-play-${g.round}`,
+    html: () => `<div class="gu-top" id="gu-drop"><div class="gu-ask">Le croupier demande <b>${g.target} €</b></div><div class="gu-pile" id="gu-pile"></div><div class="gu-total" id="gu-total"></div></div>
+      <div class="gu-hint">↑ Glisse les liasses vers le comptoir · touche un billet posé pour le reprendre</div>
+      <div class="gu-bundles">${BILLS.map((v) => `<div class="gu-b" data-v="${v}">${bundleHtml(v, 96)}</div>`).join('')}</div>`,
+    bind: () => bindGuichet(g.target),
+  };
+}
+
+function bindGuichet(target: number) {
+  const drop = $('#gu-drop');
+  const show = () => {
+    const sum = billsTotal(ui.bills);
+    $('#gu-pile').innerHTML = ui.bills.map((v, i) => `<button class="gu-placed" data-i="${i}" style="--r:${((i * 37) % 13) - 6}deg">${billHtml(v, 74)}</button>`).join('');
+    const t = $('#gu-total');
+    t.textContent = sum === target ? `✔ ${sum} € — payé !` : `${sum} € / ${target} €${sum > target ? ' — trop !' : ''}`;
+    t.className = `gu-total ${sum === target ? 'ok' : sum > target ? 'over' : ''}`;
+    drop.classList.toggle('ok', sum === target);
+    drop.classList.toggle('over', sum > target);
+    $('#gu-pile').querySelectorAll('.gu-placed').forEach((b) =>
+      b.addEventListener('click', () => {
+        ui.bills.splice(Number((b as HTMLElement).dataset.i), 1);
+        send('cash:set', { bills: ui.bills });
+        show();
+      }),
+    );
+  };
+  const add = (v: number) => {
+    if (billsTotal(ui.bills) === target) return;
+    ui.bills.push(v);
+    navigator.vibrate?.(billsTotal(ui.bills) === target ? [40, 40, 120] : 15);
+    send('cash:set', { bills: ui.bills });
+    show();
+  };
+  document.querySelectorAll('.gu-b').forEach((el) => {
+    const v = Number((el as HTMLElement).dataset.v);
+    el.addEventListener('pointerdown', (e: Event) => {
+      const pe = e as PointerEvent;
+      pe.preventDefault();
+      const ghost = document.createElement('div');
+      ghost.className = 'gu-ghost';
+      ghost.innerHTML = billHtml(v, 96);
+      document.body.appendChild(ghost);
+      const move = (x: number, y: number) => (ghost.style.transform = `translate(${x - 52}px, ${y - 28}px) rotate(-6deg)`);
+      move(pe.clientX, pe.clientY);
+      const onMove = (ev: PointerEvent) => move(ev.clientX, ev.clientY);
+      const onUp = (ev: PointerEvent) => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        ghost.remove();
+        const r = drop.getBoundingClientRect();
+        // lâché sur le comptoir, ou bien « lancé » nettement vers le haut
+        if (ev.clientY <= r.bottom + 10 || pe.clientY - ev.clientY > 120) add(v);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+  });
+  show();
+}
+
+function barScreen(g: any): Screen {
+  quickReset(g);
+  const head = header(g, `Cocktail ${g.round}/${g.rounds}`);
+  const n = g.target.length;
+  if (g.phase === 'show')
+    return { key: `bar-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:40px"><div class="big-emoji">🧑</div><div class="title">${esc(g.customer ?? 'Un client')} arrive au bar…</div><p class="muted">Regarde ce qu’il commande !</p></div>` };
+  if (g.phase === 'result') return quickResult(g, head, `<div style="margin-top:14px">${glassHtml(g.target, n, 60)}</div>`);
+  return {
+    key: `bar-play-${g.round}`,
+    html: () => `<div class="bar-top"><div class="bar-order"><small>Commande de ${esc(g.customer ?? '')}</small>${glassHtml(g.target, n, 46)}
+        <div class="bar-names">${[...g.target].reverse().map((id: string) => `<span style="--bc:${bottle(id)?.color}">${bottle(id)?.name}</span>`).join('')}</div></div>
+      <div class="bar-me"><div id="bar-glass"></div><button class="btn bar-empty" data-act="bar-empty">Vider 🗑️</button></div></div>
+      <div class="bar-msg" id="bar-msg">Verse du bas vers le haut ↓</div>
+      <div class="bar-bottles">${BOTTLES.map((b) => `<button class="bottle" data-bottle="${b.id}" style="--bc:${b.color}"><span class="neck"></span><span class="bod"><em>${b.name}</em></span></button>`).join('')}</div>`,
+    bind: () => bindBar(g.target),
+  };
+}
+
+function bindBar(target: string[]) {
+  const show = () => {
+    $('#bar-glass').innerHTML = glassHtml(ui.barLayers, target.length, 96);
+    $('#bar-glass').classList.toggle('wrong', ui.barWrong);
+    const m = $('#bar-msg');
+    const done = ui.barLayers.length === target.length && !ui.barWrong;
+    m.textContent = ui.barWrong ? '💥 Mauvaise couche ! On recommence…' : done ? '✔ Cocktail servi !' : `Couche ${ui.barLayers.length + 1} / ${target.length}`;
+    m.className = `bar-msg ${ui.barWrong ? 'bad' : done ? 'ok' : ''}`;
+  };
+  document.querySelectorAll('[data-bottle]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (ui.barWrong || ui.barLayers.length >= target.length) return;
+      const id = (b as HTMLElement).dataset.bottle!;
+      b.classList.remove('pour');
+      void (b as HTMLElement).offsetWidth;
+      b.classList.add('pour');
+      ui.barLayers.push(id);
+      send('bar:pour', { bottle: id });
+      if (id !== target[ui.barLayers.length - 1]) {
+        ui.barWrong = true;
+        navigator.vibrate?.([200]);
+        setTimeout(() => {
+          ui.barLayers = [];
+          ui.barWrong = false;
+          if (document.getElementById('bar-glass')) show();
+        }, 700);
+      } else navigator.vibrate?.(ui.barLayers.length === target.length ? [40, 40, 120] : 15);
+      show();
+    }),
+  );
+  show();
+}
+
 // ------------------------------------------------------------ distribution
 function distScreen(): Screen {
   const d = state.dist;
@@ -960,6 +1117,16 @@ document.addEventListener('click', (e) => {
       break;
     case 'sb:lock':
       send('sicbo:lock');
+      break;
+    case 'bar-empty':
+      ui.barLayers = [];
+      ui.barWrong = false;
+      send('bar:empty');
+      if (document.getElementById('bar-glass')) {
+        $('#bar-glass').innerHTML = glassHtml([], state.game?.target?.length ?? 3, 96);
+        $('#bar-msg').textContent = 'Verre vidé : verse du bas vers le haut ↓';
+        $('#bar-msg').className = 'bar-msg';
+      }
       break;
     case 'dist':
       send('dist:add', { target: el.dataset.t, delta: Number(el.dataset.d) });

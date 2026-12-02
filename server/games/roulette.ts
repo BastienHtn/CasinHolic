@@ -1,4 +1,4 @@
-import { BETS, LIMITS, betWins, numberColor } from '../../shared/game-data.ts';
+import { BETS, LIMITS, SOFT_CULSEC, betWins, numberColor } from '../../shared/game-data.ts';
 import { pick, randInt } from '../util.ts';
 import { clampInt, type Game, type Player, type Room } from './game.ts';
 
@@ -104,7 +104,12 @@ export class RouletteGame implements Game {
       for (const b of this.bets.get(p.id) ?? []) {
         const info = BETS[b.key];
         if (betWins(b.key, n)) {
-          if (info.payout === 'culsec') {
+          if (info.payout === 'culsec' && this.room.soft) {
+            const v = this.room.win(p, b.amount * SOFT_CULSEC);
+            o.give += v;
+            o.details.push({ key: b.key, amount: b.amount, status: 'win', value: v });
+            this.room.toast(`👑 ${p.name} touche le PLEIN sur le ${n} ! +${v} jetons`);
+          } else if (info.payout === 'culsec') {
             o.culsec += this.room.winCulSec(p);
             p.immune = 2; // le Patron : intouchable pour cette distribution et la suivante
             o.details.push({ key: b.key, amount: b.amount, status: 'win', value: 0 });

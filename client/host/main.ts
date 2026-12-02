@@ -2,11 +2,12 @@ import { Application, Container } from 'pixi.js';
 import gsap from 'gsap';
 import QRCode from 'qrcode';
 import { io } from 'socket.io-client';
-import { GAME_INFO, INTENSITIES, LIMITS, type GameId } from '../../shared/game-data.ts';
+import { GAME_INFO, INTENSITIES, LIMITS, SOFT_START, type GameId } from '../../shared/game-data.ts';
 import { sfx, toggleMute, unlockAudio } from './sfx.ts';
 import { mountLogo } from '../shared/logo.ts';
 import { avatarHtml } from '../../shared/avatars.ts';
 import { rulesFor } from '../shared/rules.ts';
+import { applySoft } from '../shared/soft.ts';
 import { H, W, esc, type Scene } from './scenes/base.ts';
 import { RouletteScene } from './scenes/roulette.ts';
 import { SlotsScene } from './scenes/slots.ts';
@@ -23,6 +24,8 @@ import { SicBoScene } from './scenes/sicbo.ts';
 import { SicBo3DScene } from './three/sicbo3d.ts';
 import { PachinkoScene } from './scenes/pachinko.ts';
 import { Pachinko3DScene } from './three/pachinko3d.ts';
+import { BarScene, GuichetScene } from './scenes/quick.ts';
+import { Bar3DScene, Guichet3DScene } from './three/quick3d.ts';
 
 // Temps réel strict : pas de « lissage » qui ralentit les animations quand l'onglet rame.
 gsap.ticker.lagSmoothing(0);
@@ -146,8 +149,8 @@ function setScene(game: GameId | null) {
   // la 3D n'est utilisée que si Pixi ET le moteur 3D sont prêts
   const use3d = renderMode === '3d' && !!stage3d;
   const Ctor = use3d
-    ? { roulette: Roulette3DScene, slots: Slots3DScene, bouchon: Bouchon3DScene, course: Course3DScene, blackjack: Blackjack3DScene, sicbo: SicBo3DScene, pachinko: Pachinko3DScene }[game]
-    : { roulette: RouletteScene, slots: SlotsScene, bouchon: BouchonScene, course: CourseScene, blackjack: BlackjackScene, sicbo: SicBoScene, pachinko: PachinkoScene }[game];
+    ? { roulette: Roulette3DScene, slots: Slots3DScene, bouchon: Bouchon3DScene, course: Course3DScene, blackjack: Blackjack3DScene, sicbo: SicBo3DScene, pachinko: Pachinko3DScene, guichet: Guichet3DScene, bar: Bar3DScene }[game]
+    : { roulette: RouletteScene, slots: SlotsScene, bouchon: BouchonScene, course: CourseScene, blackjack: BlackjackScene, sicbo: SicBoScene, pachinko: PachinkoScene, guichet: GuichetScene, bar: BarScene }[game];
   scene = new Ctor(ctx, hudInner);
   world.addChild(scene.root);
   if (location.port === "5173") (window as any).__scene = scene; // inspection en dev (vite)
@@ -174,6 +177,7 @@ socket.on('state', (s: any) => {
   players.clear();
   s.players.forEach((p: any) => players.set(p.id, p));
   endsAtLocal = s.endsAt ? Date.now() + (s.endsAt - s.now) : 0;
+  applySoft(!!s.settings?.soft, $('#app'));
   render();
 });
 socket.on('toast', (t: { text: string }) => toast(t.text));
@@ -231,11 +235,17 @@ function showBigQr() {
 function renderSidebar() {
   const s = state;
   if (s.mode === 'lobby') return ($('#sidebar').innerHTML = '');
-  const list = [...s.players].sort((a, b) => b.toDrink + b.culSecToDrink * 5 - (a.toDrink + a.culSecToDrink * 5));
+  const soft = !!s.settings.soft;
+  const list = soft ? [...s.players].sort((a, b) => b.chips - a.chips) : [...s.players].sort((a, b) => b.toDrink + b.culSecToDrink * 5 - (a.toDrink + a.culSecToDrink * 5));
   $('#sidebar').innerHTML =
-    `<div class="side-title">À BOIRE MAINTENANT</div>` +
+    `<div class="side-title">${soft ? 'CLASSEMENT · JETONS' : 'À BOIRE MAINTENANT'}</div>` +
     list
       .map((p: any) => {
+        if (soft)
+          return `<div class="pcard ${p.connected ? '' : 'off'}" style="--c:${p.color}">
+          <div class="av">${avatarHtml(p.avatar, p.color, 40)}</div>
+          <div><div class="nm">${esc(p.name)}</div><div class="sub">${p.stats.wins} paris gagnés</div></div>
+          <div class="badges"><span class="badge chips ${p.chips < 0 ? 'neg' : ''}">${p.chips} 💰</span></div></div>`;
         const badges = [
           p.toDrink ? `<span class="badge drink">🍺 ${p.toDrink}</span>` : '',
           p.culSecToDrink ? `<span class="badge culsec">🥃 ${p.culSecToDrink}</span>` : '',
@@ -383,12 +393,26 @@ function renderDistribution(fresh: boolean) {
 }
 
 function renderBoard(title: string, withActions: boolean) {
+  if (state.settings.soft) return renderSoftBoard(title);
   const list = [...state.players].sort((a: any, b: any) => b.stats.drunk - a.stats.drunk);
   $('#overlay').innerHTML = `<div class="board panel"><h1>${title}</h1>
     <div class="rank-row rank-head"><span></span><span></span><span></span><span class="stat">BUES</span><span class="stat">DONNÉES</span><span class="stat">MISÉES</span></div>
     ${list.map((p: any, i: number) => `<div class="rank-row" style="--c:${p.color};animation:slidein .4s ${i * 0.08}s both"><span class="pos">${i + 1}</span><span class="av">${avatarHtml(p.avatar, p.color, 40)}</span><b>${esc(p.name)}</b>
       <span class="stat"><b>${p.stats.drunk}</b>${p.stats.culsecReceived ? ` <small>+${p.stats.culsecReceived} 🥃</small>` : ''}</span><span class="stat">${p.stats.given}</span><span class="stat">${p.stats.staked}</span></div>`).join('')}
     ${withActions ? '' : '<div class="subtitle" style="text-align:center;color:var(--muted);margin-top:10px">Pensez à boire ce que vous devez ! 🍺</div>'}</div>`;
+}
+
+/** Mode soft : classement au total de jetons. */
+function softRows(list: any[]) {
+  return list
+    .map((p: any, i: number) => `<div class="rank-row" style="--c:${p.color};animation:slidein .4s ${i * 0.08}s both"><span class="pos">${i + 1}</span><span class="av">${avatarHtml(p.avatar, p.color, 40)}</span><b>${esc(p.name)}</b>
+      <span class="stat"><b class="${p.chips < 0 ? 'neg' : ''}">${p.chips}</b><small>jetons</small></span><span class="stat">${p.stats.gained}<small>gagnés</small></span><span class="stat">${p.stats.lost}<small>perdus</small></span></div>`)
+    .join('');
+}
+function renderSoftBoard(title: string) {
+  const list = [...state.players].sort((a: any, b: any) => b.chips - a.chips);
+  $('#overlay').innerHTML = `<div class="board panel"><h1>${title}</h1>${softRows(list)}
+    <div class="subtitle" style="text-align:center;color:var(--muted);margin-top:10px">Classement au total de jetons 💰</div></div>`;
 }
 
 function renderFinal() {
@@ -400,8 +424,9 @@ function renderFinal() {
     })
     .join('');
   const list = f.ranking.map((id: string) => players.get(id)).filter(Boolean);
-  $('#overlay').innerHTML = `<div class="board panel" style="width:min(1300px,94%)"><h1>🏆 Fin de soirée 🏆</h1><div class="titles">${cards}</div>
-    ${list.slice(0, 6).map((p: any, i: number) => `<div class="rank-row" style="--c:${p.color}"><span class="pos">${i + 1}</span><span class="av">${avatarHtml(p.avatar, p.color, 40)}</span><b>${esc(p.name)}</b><span class="stat"><b>${p.stats.drunk}</b><small>bues</small></span><span class="stat">${p.stats.given}<small>données</small></span><span class="stat">${p.stats.staked}<small>misées</small></span></div>`).join('')}
+  const champ = f.soft && list[0] ? `<div class="soft-champ">${avatarHtml(list[0].avatar, list[0].color, 64)}<div><small>Vainqueur de la soirée</small><b style="color:${list[0].color}">${esc(list[0].name)}</b><span>${list[0].chips} jetons 💰</span></div></div>` : '';
+  $('#overlay').innerHTML = `<div class="board panel" style="width:min(1300px,94%)"><h1>🏆 Fin de soirée 🏆</h1>${champ}<div class="titles">${cards}</div>
+    ${f.soft ? softRows(list.slice(0, 6)) : list.slice(0, 6).map((p: any, i: number) => `<div class="rank-row" style="--c:${p.color}"><span class="pos">${i + 1}</span><span class="av">${avatarHtml(p.avatar, p.color, 40)}</span><b>${esc(p.name)}</b><span class="stat"><b>${p.stats.drunk}</b><small>bues</small></span><span class="stat">${p.stats.given}<small>données</small></span><span class="stat">${p.stats.staked}<small>misées</small></span></div>`).join('')}
     <div class="actions"><button class="big-btn" id="replay">Rejouer</button><button class="ghost-btn" id="tolobby">Retour au salon</button></div></div>`;
   $('#replay').onclick = () => act('host:start');
   $('#tolobby').onclick = () => act('host:lobby');
@@ -461,24 +486,28 @@ function renderSettings() {
   const el = $('#settings');
   const focused = document.activeElement as HTMLElement | null;
   if (focused && el.contains(focused) && focused.tagName === 'INPUT' && focused.getAttribute('type') === 'number') return;
+  const soft = !!st.soft;
   el.innerHTML = `<h2 class="gold">La soirée</h2>
+    <div class="seg mode-seg" data-nosoft><button data-mode="classic" class="${soft ? '' : 'on'}">🍺 Classique<br><small>on boit, on distribue</small></button><button data-mode="soft" class="${soft ? 'on' : ''}">💰 Soft<br><small>sans alcool, aux jetons</small></button></div>
     ${st.tables.map((t: any) => `<div class="set-row"><span class="ic">${GAME_INFO[t.game as GameId].icon}</span>
       <span class="lbl">${GAME_INFO[t.game as GameId].name}<small>${GAME_INFO[t.game as GameId].unit}</small></span>
       <input type="number" min="1" max="20" value="${t.rounds}" data-rounds="${t.game}" />
       <input type="checkbox" ${t.enabled ? 'checked' : ''} data-enable="${t.game}" /></div>`).join('')}
-    <div><div style="margin-bottom:6px;font-weight:600">Intensité</div><div class="seg">${INTENSITIES.map((i) => `<button data-int="${i.id}" class="${st.intensity === i.id ? 'on' : ''}">${i.label}<br><small>×${i.mult}</small></button>`).join('')}</div></div>
-    <div class="set-row"><span class="ic">🎲</span><span class="lbl">Événements surprise<small>Happy Hour, Tournée, Vengeance…</small></span><input type="checkbox" ${st.events ? 'checked' : ''} id="ev" /></div>
+    ${soft ? `<div class="soft-note">💰 Chacun démarre avec ${SOFT_START} jetons et joue pour soi : on gagne et on perd des jetons, personne ne donne rien aux autres. Pas d’événements surprise. La machine à sous ferme la soirée (le 777 vole le 1er du classement). Classement au total de jetons.</div>` : `<div><div style="margin-bottom:6px;font-weight:600">Intensité</div><div class="seg">${INTENSITIES.map((i) => `<button data-int="${i.id}" class="${st.intensity === i.id ? 'on' : ''}">${i.label}<br><small>×${i.mult}</small></button>`).join('')}</div></div>
+    <div class="set-row"><span class="ic">🎲</span><span class="lbl">Événements surprise<small>Happy Hour, Tournée, Vengeance…</small></span><input type="checkbox" ${st.events ? 'checked' : ''} id="ev" /></div>`}
     <button class="big-btn" id="start" ${state.players.filter((p: any) => p.connected).length < 2 ? 'disabled' : ''}>Lancer la soirée</button>
-    <div style="text-align:center;color:var(--muted);font-size:13px">2 joueurs minimum · L’abus d’alcool est dangereux, buvez de l’eau entre les tables 💧</div>`;
+    <div style="text-align:center;color:var(--muted);font-size:13px">2 joueurs minimum${soft ? '' : ' · L’abus d’alcool est dangereux, buvez de l’eau entre les tables 💧'}</div>`;
   const send = () => {
     const tables = st.tables.map((t: any) => ({
       game: t.game,
       rounds: Number((el.querySelector(`[data-rounds="${t.game}"]`) as HTMLInputElement).value),
       enabled: (el.querySelector(`[data-enable="${t.game}"]`) as HTMLInputElement).checked,
     }));
-    act('host:settings', { tables, events: ($('#ev') as HTMLInputElement).checked });
+    const ev = document.getElementById('ev') as HTMLInputElement | null;
+    act('host:settings', ev ? { tables, events: ev.checked } : { tables });
   };
   el.querySelectorAll('input').forEach((i) => (i.onchange = send));
+  el.querySelectorAll('[data-mode]').forEach((b) => ((b as HTMLElement).onclick = () => act('host:settings', { soft: (b as HTMLElement).dataset.mode === 'soft' })));
   el.querySelectorAll('[data-int]').forEach((b) => ((b as HTMLElement).onclick = () => act('host:settings', { intensity: (b as HTMLElement).dataset.int })));
   $('#start').onclick = () => {
     unlockAudio();

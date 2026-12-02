@@ -20,9 +20,15 @@ export async function cropMedallion(input: Buffer | string, size = 384) {
   // couleur du fond : moyenne des 4 coins
   const corners = [px(3, 3), px(N - 4, 3), px(3, N - 4), px(N - 4, N - 4)];
   const bg = [0, 1, 2].map((k) => corners.reduce((a, c) => a + c[k], 0) / 4);
-  const uniform = corners.every((c) => c.every((v, k) => Math.abs(v - bg[k]) < 40));
+  const uniform = corners.every((c) => c.every((v, k) => Math.abs(v - bg[k]) < 40)) || corners.every((c) => Math.max(...c) - Math.min(...c) <= 12 && (c[0] + c[1] + c[2]) / 3 >= 150);
+  // fond « damier de transparence » (PNG transparent exporté en JPEG) : cases grises et blanches neutres
+  const sat = (p: number[]) => Math.max(...p) - Math.min(...p);
+  const lum = (p: number[]) => (p[0] + p[1] + p[2]) / 3;
+  const checker = corners.every((c) => sat(c) <= 12 && lum(c) >= 150);
+  const minLum = Math.min(...corners.map(lum));
   const differs = (x: number, y: number) => {
     const p = px(x, y);
+    if (checker) return !(sat(p) <= 14 && lum(p) >= minLum - 25);
     return Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) > 90;
   };
   let cx = N / 2, cy = N / 2, r = N / 2;

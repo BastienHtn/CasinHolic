@@ -1,8 +1,9 @@
 import type { Server } from 'socket.io';
-import { COLORS, DEFAULT_ROUNDS, EVENTS, GAME_INFO, INTENSITIES, RECEIVE_CAP, type EventId, type GameId } from '../shared/game-data.ts';
+import { COLORS, DEFAULT_ROUNDS, EVENTS, GAME_INFO, INTENSITIES, RECEIVE_CAP, SOFT_CULSEC, SOFT_START, type EventId, type GameId } from '../shared/game-data.ts';
 import { pick, randInt, shuffle, token } from './util.ts';
 import { AVATAR_IDS, isAvatarId } from '../shared/avatars.ts';
 import { isDreamTeamAvatar } from './dreamteam.ts';
+import { softText } from '../shared/soft-text.ts';
 import type { Game } from './games/game.ts';
 import { RouletteGame } from './games/roulette.ts';
 import { SlotsGame } from './games/slots.ts';
@@ -11,8 +12,13 @@ import { CourseGame } from './games/course.ts';
 import { BlackjackGame } from './games/blackjack.ts';
 import { SicBoGame } from './games/sicbo.ts';
 import { PachinkoGame } from './games/pachinko.ts';
+import { BarGame, GuichetGame } from './games/quick.ts';
 
-export interface Stats { staked: number; drunk: number; given: number; received: number; culsecReceived: number; culsecGiven: number; bestGain: number; wins: number }
+export interface Stats {
+  staked: number; drunk: number; given: number; received: number; culsecReceived: number; culsecGiven: number; bestGain: number; wins: number;
+  /** mode soft : jetons gagnés / perdus, bilan par jeu, vols à la machine à sous, meilleur score au pachinko */
+  gained: number; lost: number; byGame: Partial<Record<GameId, number>>; stolen: number; pachinkoBest: number;
+}
 
 export interface Player {
   id: string;
@@ -28,6 +34,8 @@ export interface Player {
   culSecToGive: number;
   shield: number;
   immune: number; // nombre de distributions restantes où le joueur est intouchable (Patron)
+  /** mode soft : solde de jetons */
+  chips: number;
   stats: Stats;
 }
 
@@ -45,7 +53,7 @@ interface Distribution {
   onDone: () => void;
 }
 
-const newStats = (): Stats => ({ staked: 0, drunk: 0, given: 0, received: 0, culsecReceived: 0, culsecGiven: 0, bestGain: 0, wins: 0 });
+const newStats = (): Stats => ({ staked: 0, drunk: 0, given: 0, received: 0, culsecReceived: 0, culsecGiven: 0, bestGain: 0, wins: 0, gained: 0, lost: 0, byGame: {}, stolen: 0, pachinkoBest: 0 });
 
 export class Room {
   code: string;
@@ -62,9 +70,13 @@ export class Room {
       { game: 'blackjack' as GameId, rounds: DEFAULT_ROUNDS.blackjack, enabled: true },
       { game: 'sicbo' as GameId, rounds: DEFAULT_ROUNDS.sicbo, enabled: true },
       { game: 'pachinko' as GameId, rounds: DEFAULT_ROUNDS.pachinko, enabled: true },
+      { game: 'guichet' as GameId, rounds: DEFAULT_ROUNDS.guichet, enabled: true },
+      { game: 'bar' as GameId, rounds: DEFAULT_ROUNDS.bar, enabled: true },
       { game: 'slots' as GameId, rounds: DEFAULT_ROUNDS.slots, enabled: true },
     ],
     events: true,
+    /** mode soft : pas d'alcool, des jetons ; classement au total de jetons */
+    soft: false,
   };
   plan: { game: GameId; rounds: number }[] = [];
   tableIndex = -1;
@@ -142,6 +154,7 @@ export class Room {
       culSecToGive: 0,
       shield: 0,
       immune: 0,
+      chips: 0,
       stats: newStats(),
     };
     this.players.push(p);
@@ -172,7 +185,19 @@ export class Room {
   /** Applique l'intensité (et l'Happy Hour pour les gains). Minimum 1. */
   scale(n: number, gain = false) {
     if (n <= 0) return 0;
+    if (this.soft) return Math.round(n);
     return Math.max(1, Math.round(n * this.intensity * (gain ? this.gainMult : 1)));
+  }
+  get soft() {
+    return this.settings.soft;
+  }
+  /** Mode soft : mouvement de jetons, compté aussi dans le bilan du jeu en cours. */
+  chipsDelta(p: Player, n: number) {
+    p.chips += n;
+    if (n > 0) p.stats.gained += n;
+    else p.stats.lost -= n;
+    const g = this.game?.id;
+    if (g) p.stats.byGame[g] = (p.stats.byGame[g] ?? 0) + n;
   }
   /** Le joueur boit n gorgées « brutes » (mises perdues) → mise à l'échelle. */
   lose(p: Player, n: number) {
@@ -181,6 +206,10 @@ export class Room {
   /** Le joueur boit exactement n gorgées (déjà à l'échelle). */
   drinkRaw(p: Player, n: number) {
     if (n <= 0) return 0;
+    if (this.soft) {
+      this.chipsDelta(p, -n);
+      return n;
+    }
     p.toDrink += n;
     p.stats.drunk += n;
     return n;
@@ -188,12 +217,15 @@ export class Room {
   /** Le joueur gagne n gorgées à distribuer (mise à l'échelle + Happy Hour). */
   win(p: Player, n: number) {
     const s = this.scale(n, true);
-    p.toGive += s;
+    if (this.soft) this.chipsDelta(p, s);
+    else p.toGive += s;
     p.stats.wins++;
     p.stats.bestGain = Math.max(p.stats.bestGain, s);
     return s;
   }
   winCulSec(p: Player, n = 1) {
+    // (en mode soft les jeux paient SOFT_CULSEC × la mise à la place ; filet de sécurité)
+    if (this.soft) return this.win(p, SOFT_CULSEC * n);
     p.culSecToGive += n;
     p.stats.wins++;
     return n;
@@ -207,9 +239,11 @@ export class Room {
     if (this.mode !== 'lobby' && this.mode !== 'final') return;
     if (this.active.length < 1) return;
     this.plan = this.settings.tables.filter((t) => t.enabled).map((t) => ({ game: t.game, rounds: t.rounds }));
+    // mode soft : la machine à sous (seule interaction entre joueurs : vol du leader) ferme toujours la soirée
+    if (this.soft) this.plan.sort((a, b) => Number(a.game === 'slots') - Number(b.game === 'slots'));
     if (!this.plan.length) return;
     for (const p of this.players) {
-      Object.assign(p, { toDrink: 0, culSecToDrink: 0, toGive: 0, culSecToGive: 0, shield: 0, immune: 0, stats: newStats() });
+      Object.assign(p, { toDrink: 0, culSecToDrink: 0, toGive: 0, culSecToGive: 0, shield: 0, immune: 0, chips: this.soft ? SOFT_START : 0, stats: newStats() });
     }
     this.tableIndex = -1;
     this.gainMult = this.nextGainMult = 1;
@@ -241,7 +275,7 @@ export class Room {
 
   private startGame() {
     const t = this.plan[this.tableIndex];
-    const ctor = { roulette: RouletteGame, slots: SlotsGame, bouchon: BouchonGame, course: CourseGame, blackjack: BlackjackGame, sicbo: SicBoGame, pachinko: PachinkoGame }[t.game];
+    const ctor = { roulette: RouletteGame, slots: SlotsGame, bouchon: BouchonGame, course: CourseGame, blackjack: BlackjackGame, sicbo: SicBoGame, pachinko: PachinkoGame, guichet: GuichetGame, bar: BarGame }[t.game];
     this.game = new ctor(this, t.rounds);
     this.mode = 'game';
     this.game.start();
@@ -252,7 +286,7 @@ export class Room {
     this.mode = 'tableEnd';
     const last = this.tableIndex >= this.plan.length - 1;
     this.after(7000, () => {
-      if (!last && this.settings.events && randInt(100) < 55) this.triggerEvent();
+      if (!last && this.settings.events && !this.soft && randInt(100) < 55) this.triggerEvent();
       else this.nextTable();
     }, true);
   }
@@ -297,6 +331,11 @@ export class Room {
    * secret = chacun répartit en cachette puis révélation un par un (final de la machine à sous).
    */
   distribute(onDone: () => void, opts: { secret?: boolean; title?: string } = {}) {
+    if (this.soft) {
+      // personne ne donne rien à personne en mode soft
+      this.players.forEach((p) => ((p.toGive = 0), (p.culSecToGive = 0)));
+      return onDone();
+    }
     const givers = this.players
       .filter((p) => p.toGive > 0 || p.culSecToGive > 0)
       .map((p) => ({ id: p.id, sips: p.toGive, culsec: p.culSecToGive, alloc: {}, culsecAlloc: {}, done: !p.connected }));
@@ -462,6 +501,7 @@ export class Room {
         });
       }
       if (typeof data.events === 'boolean') this.settings.events = data.events;
+      if (typeof data.soft === 'boolean') this.settings.soft = data.soft;
     }
     if (type === 'host:start') this.startSoiree();
     if (type === 'host:skip') this.skip();
@@ -502,6 +542,7 @@ export class Room {
 
   // ------------------------------------------------------------ diffusion
   toast(text: string) {
+    if (this.soft) text = softText(text);
     if (this.hostSocketId) this.io.to(this.hostSocketId).emit('toast', { text, id: token().slice(0, 6) });
   }
   /** Petit message temps réel pour la TV seulement (sans renvoyer tout l'état). */
@@ -517,7 +558,7 @@ export class Room {
     return {
       id: p.id, name: p.name, avatar: p.avatar, color: p.color, connected: p.connected,
       toDrink: p.toDrink, culSecToDrink: p.culSecToDrink, toGive: p.toGive, culSecToGive: p.culSecToGive,
-      shield: p.shield, immune: p.immune > 0, stats: p.stats,
+      shield: p.shield, immune: p.immune > 0, stats: p.stats, chips: p.chips,
     };
   }
 
@@ -556,6 +597,7 @@ export class Room {
       const s = [...ps].sort((a, b) => f(b) - f(a))[0];
       return s && f(s) >= min ? { id: s.id, value: f(s) } : null;
     };
+    if (this.soft) return this.softFinal(best);
     return {
       titles: [
         { icon: '🎲', title: 'Le Flambeur', desc: 'gorgées misées', ...best((p) => p.stats.staked) },
@@ -566,6 +608,35 @@ export class Room {
       ].filter((t) => t.id),
       ranking: [...ps].sort((a, b) => b.stats.drunk - a.stats.drunk).map((p) => p.id),
     };
+  }
+
+  /** Titres du mode soft : liés aux jeux et aux résultats (pas à l'alcool). */
+  private softFinal(best: (f: (p: Player) => number, min?: number) => { id: string; value: number } | null) {
+    const champ: Record<GameId, { icon: string; title: string }> = {
+      roulette: { icon: '🎡', title: 'Roi de la Roulette' },
+      bouchon: { icon: '🍾', title: 'Maître du Bouchon' },
+      course: { icon: '🏇', title: 'Jockey d’Or' },
+      blackjack: { icon: '🃏', title: 'As du Black Jack' },
+      sicbo: { icon: '🎲', title: 'Seigneur des Dés' },
+      pachinko: { icon: '🔮', title: 'Main d’Or du Pachinko' },
+      guichet: { icon: '💵', title: 'Le Caissier Éclair' },
+      bar: { icon: '🍹', title: 'Le Roi du Shaker' },
+      slots: { icon: '🎰', title: 'Bandit Manchot' },
+    };
+    const played = [...new Set(this.plan.map((t) => t.game))];
+    const titles = [
+      { icon: '💥', title: 'Le Gros Coup', desc: 'jetons gagnés d’un coup', ...best((p) => p.stats.bestGain) },
+      { icon: '🍀', title: 'Le Veinard', desc: 'paris gagnants', ...best((p) => p.stats.wins) },
+      { icon: '🎲', title: 'Le Flambeur', desc: 'jetons misés', ...best((p) => p.stats.staked) },
+      { icon: '🕳️', title: 'Le Mécène', desc: 'jetons laissés à la banque', ...best((p) => p.stats.lost) },
+      { icon: '🦹', title: 'Le Voleur', desc: 'jetons volés au leader', ...best((p) => p.stats.stolen) },
+      ...played.map((g) =>
+        g === 'pachinko'
+          ? { ...champ[g], desc: 'points en 10 billes', ...best((p) => p.stats.pachinkoBest) }
+          : { ...champ[g], desc: 'jetons gagnés à cette table', ...best((p) => p.stats.byGame[g] ?? 0) },
+      ),
+    ].filter((t) => t.id);
+    return { soft: true, titles, ranking: [...this.players].sort((a, b) => b.chips - a.chips).map((p) => p.id) };
   }
 
   hostState() {
@@ -584,7 +655,8 @@ export class Room {
     return {
       code: this.code, mode: this.mode, now: Date.now(), endsAt: this.endsAt,
       me: { ...this.publicPlayer(p), token: p.token },
-      players: this.players.map((x) => ({ id: x.id, name: x.name, avatar: x.avatar, color: x.color, immune: x.immune > 0, connected: x.connected })),
+      players: this.players.map((x) => ({ id: x.id, name: x.name, avatar: x.avatar, color: x.color, immune: x.immune > 0, connected: x.connected, chips: x.chips })),
+      soft: this.soft,
       table: this.table(),
       game: this.game && this.mode === 'game' ? { id: this.game.id, ...this.game.playerView(p) } : null,
       dist: this.distView(p.id), event: this.event ? { ...this.event, ...EVENTS[this.event.id] } : null,

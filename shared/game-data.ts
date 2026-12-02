@@ -1,6 +1,6 @@
 // Données de jeu partagées entre serveur, écran TV et téléphones.
 
-export type GameId = 'roulette' | 'slots' | 'bouchon' | 'course' | 'blackjack' | 'sicbo' | 'pachinko';
+export type GameId = 'roulette' | 'slots' | 'bouchon' | 'course' | 'blackjack' | 'sicbo' | 'pachinko' | 'guichet' | 'bar';
 
 export const GAME_INFO: Record<GameId, { name: string; icon: string; tagline: string; unit: string }> = {
   roulette: { name: 'La Roulette', icon: '🎡', tagline: 'Misez vos gorgées, la bille décide.', unit: 'tours de roue' },
@@ -10,9 +10,11 @@ export const GAME_INFO: Record<GameId, { name: string; icon: string; tagline: st
   blackjack: { name: 'Le Black Jack', icon: '🃏', tagline: 'Approche-toi de 21 sans sauter… et bats la banque.', unit: 'mains' },
   sicbo: { name: 'Le Sic Bo', icon: '🎲', tagline: 'Trois dés dans le gobelet : pariez sur le tirage.', unit: 'lancers' },
   pachinko: { name: 'Le Pachinko', icon: '🔮', tagline: '10 billes, une seule molette : vise les tulipes.', unit: 'manches' },
+  guichet: { name: 'Le Guichet', icon: '💵', tagline: 'Le croupier annonce une somme : le plus rapide à la payer gagne.', unit: 'sommes' },
+  bar: { name: 'Le Bar', icon: '🍹', tagline: 'Un client commande un cocktail : sers-le le premier, dans le bon ordre.', unit: 'cocktails' },
 };
 
-export const DEFAULT_ROUNDS: Record<GameId, number> = { roulette: 3, slots: 4, bouchon: 2, course: 2, blackjack: 2, sicbo: 3, pachinko: 1 };
+export const DEFAULT_ROUNDS: Record<GameId, number> = { roulette: 3, slots: 4, bouchon: 2, course: 2, blackjack: 2, sicbo: 3, pachinko: 1, guichet: 4, bar: 4 };
 
 /** Plafonds de mise (en gorgées). Calibrés pour qu'une soirée par défaut tourne autour de 30 gorgées max par joueur. */
 export const LIMITS = {
@@ -67,7 +69,17 @@ function buildBets(): Record<string, BetInfo> {
 }
 export const BETS = buildBets();
 export const betWins = (key: string, n: number) => BETS[key]?.numbers.includes(n) ?? false;
-export const payoutLabel = (p: Payout) => (p === 'culsec' ? 'CUL SEC' : `×${p}`);
+/**
+ * Mode soft (sans alcool) : un « cul sec » devient un gain de SOFT_CULSEC × la mise
+ * (plein à la roulette, triple au sic bo, gros outsider de la course…).
+ */
+export const SOFT_CULSEC = 8;
+/** Mode soft : tapis de départ de chaque joueur. */
+export const SOFT_START = 30;
+let softLabels = false;
+/** Les écrans passent en libellés « jetons » (appelé par la TV / le téléphone selon le réglage du salon). */
+export const setSoftLabels = (on: boolean) => (softLabels = on);
+export const payoutLabel = (p: Payout) => (p === 'culsec' ? (softLabels ? `×${SOFT_CULSEC}` : 'CUL SEC') : `×${p}`);
 
 // ---------------------------------------------------------------- Slots
 export type SymbolId = 'cherry' | 'lemon' | 'bell' | 'diamond' | 'seven' | 'beer' | 'skull';
