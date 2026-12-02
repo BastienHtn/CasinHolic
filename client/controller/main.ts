@@ -48,10 +48,25 @@ const ui = {
   pachiPower: 0.5,
   pachiT0: 0,
   quickRound: '',
+  ruleSlide: 0,
   bills: [] as number[],
   barLayers: [] as string[],
   barWrong: false,
 };
+
+// ------------------------------------------------------------ mise à l'échelle
+// L'interface est dessinée pour un téléphone de ~400×760 px CSS. Sur un petit écran (ou une fenêtre de navigateur
+// réduite par les barres d'adresse), on réduit tout d'un bloc ; sur une grande tablette on agrandit un peu.
+let pz = 1;
+function fitPhone() {
+  const w = window.innerWidth;
+  const h = window.visualViewport?.height ?? window.innerHeight;
+  pz = Math.round(Math.max(0.74, Math.min(1.2, Math.min(w / 400, h / 740))) * 100) / 100;
+  document.documentElement.style.setProperty('--pz', String(pz));
+}
+fitPhone();
+window.addEventListener('resize', fitPhone);
+window.visualViewport?.addEventListener('resize', fitPhone);
 
 const socket = io({ transports: ['websocket', 'polling'] });
 const send = (type: string, data: any = {}) => socket.emit('player:action', { type, data });
@@ -82,10 +97,24 @@ function tryJoin(name?: string) {
 
 socket.on('connect', () => tryJoin());
 socket.on('state', (s: any) => {
+  if ((window as any).__frozen) return; // inspection en dev : écran figé
   state = s;
   endsAtLocal = s.endsAt ? Date.now() + (s.endsAt - s.now) : 0;
   applySoft(!!s.soft);
   render();
+  // dev (vite) : on garde un exemple de chaque écran pour pouvoir les réafficher à toutes les tailles
+  if (location.port === '5173') {
+    const w = window as any;
+    const g = s.game;
+    const k = s.mode === 'game' && g ? `${g.id}:${g.phase}${g.isActive ? ':moi' : ''}` : s.mode;
+    (w.__snaps ??= {})[k] = JSON.parse(JSON.stringify(s));
+    w.__show = (st: any) => {
+      w.__frozen = true;
+      state = st;
+      screenKey = '';
+      render();
+    };
+  }
 });
 socket.on('kicked', () => {
   localStorage.removeItem(tokenKey());
@@ -196,18 +225,28 @@ function pickScreen(): Screen {
       };
     case 'intro':
       return {
-        key: 'intro' + s.table.index + (s.ready.includes(s.me.id) ? 'r' : '') + s.ready.join() + '/' + s.players.filter((p: any) => p.connected).length,
+        // clé stable : le carrousel garde sa page quand quelqu'un se déclare prêt
+        key: 'intro' + s.table.index,
         html: () => {
-          const me = s.ready.includes(s.me.id);
-          const connected = s.players.filter((p: any) => p.connected);
           const rules = rulesFor(s.table.game as GameId);
-          return `<div class="center" style="margin-top:10px"><div class="muted">TABLE ${s.table.index + 1} / ${s.table.total}</div><div class="big-emoji" style="font-size:64px">${s.table.icon}</div><div class="title">${s.table.name}</div>
-            ${s.table.happyHour ? '<div class="title" style="color:var(--pink);font-size:22px">🍹 HAPPY HOUR ×2</div>' : ''}</div>
-            <div class="rules-mini">${rules.map((r, i) => `<div class="rule"><span class="n">${i + 1}</span><span class="ic">${r.icon}</span><div><b>${r.title}</b><small>${r.short}</small></div></div>`).join('')}</div>
-            <button class="btn ${me ? '' : 'gold'} ready-btn" data-act="${me ? 'unready' : 'ready'}">${me ? '✅ Prêt ! (toucher pour annuler)' : 'JE SUIS PRÊT'}</button>
-            <div class="center muted" style="margin-top:10px">${s.ready.length} / ${connected.length} prêts — le jeu démarre quand tout le monde l’est</div>
-            <div class="plist">${connected.map((p: any) => `<span style="color:${p.color};opacity:${s.ready.includes(p.id) ? 1 : 0.45}">${avatarHtml(p.avatar, p.color, 26)} ${esc(p.name)}${s.ready.includes(p.id) ? ' ✓' : ''}</span>`).join('')}</div>`;
+          ui.ruleSlide = 0;
+          return `<div class="center intro-head"><span class="muted">TABLE ${s.table.index + 1} / ${s.table.total}</span><span class="ih-ic">${s.table.icon}</span><span class="title">${s.table.name}</span>
+            ${s.table.happyHour ? '<div class="title" style="color:var(--pink);font-size:20px">🍹 HAPPY HOUR ×2</div>' : ''}</div>
+            <div class="rc" id="rc">${rules
+              .map(
+                (r, i) => `<section class="rc-slide"><div class="rc-step">Étape ${i + 1} / ${rules.length}</div>
+                  <div class="rc-title"><span class="ic">${r.icon}</span>${r.title}</div>
+                  <div class="rc-vis"><div class="rc-scale">${r.visual}</div></div>
+                  <p class="rc-text">${r.short}</p></section>`,
+              )
+              .join('')}</div>
+            <div class="rc-nav"><button class="rc-arrow" data-act="rc-prev" aria-label="Étape précédente">‹</button>
+              <div class="rc-dots">${rules.map((_, i) => `<button data-act="rc-go" data-i="${i}" class="${i ? '' : 'on'}" aria-label="Étape ${i + 1}"></button>`).join('')}</div>
+              <button class="rc-arrow" data-act="rc-next" aria-label="Étape suivante">›</button></div>
+            <div id="intro-dyn"></div>`;
         },
+        bind: () => bindCarousel(),
+        live: () => introDyn(),
       };
     case 'game':
       return gameScreen();
@@ -247,6 +286,66 @@ function statsGrid() {
     return `<div class="stat-grid"><div><b>${state.me.chips}</b>jetons au total</div><div><b>${rank}<sup>${rank === 1 ? 'er' : 'e'}</sup></b>au classement</div><div><b>${st.gained}</b>jetons gagnés</div><div><b>${st.lost}</b>jetons perdus</div></div>`;
   }
   return `<div class="stat-grid"><div><b>${st.drunk}</b>gorgées bues</div><div><b>${st.given}</b>gorgées données</div><div><b>${st.staked}</b>gorgées misées</div><div><b>${st.culsecReceived}</b>culs secs reçus</div></div>`;
+}
+
+// ------------------------------------------------------------ règles en carrousel
+let introSig = '';
+/** Partie qui bouge pendant la lecture des règles : bouton prêt, joueurs prêts, compte à rebours. */
+function introDyn() {
+  const el = document.getElementById('intro-dyn');
+  const s = state;
+  if (!el || !s || s.mode !== 'intro') return;
+  const me = s.ready.includes(s.me.id);
+  const connected = s.players.filter((p: any) => p.connected);
+  const left = Math.max(0, Math.ceil((endsAtLocal - Date.now()) / 1000));
+  const sig = JSON.stringify([me, s.ready, connected.map((p: any) => p.id), left]);
+  if (sig === introSig) return;
+  introSig = sig;
+  el.innerHTML = `<button class="btn ${me ? '' : 'gold'} ready-btn" data-act="${me ? 'unready' : 'ready'}">${me ? '✅ Prêt ! (toucher pour annuler)' : 'JE SUIS PRÊT'}</button>
+    <div class="center muted intro-count">${s.ready.length} / ${connected.length} prêts${endsAtLocal ? ` · départ auto dans <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>` : ''}</div>
+    <div class="plist">${connected.map((p: any) => `<span style="color:${p.color};opacity:${s.ready.includes(p.id) ? 1 : 0.45}">${avatarHtml(p.avatar, p.color, 26)} ${esc(p.name)}${s.ready.includes(p.id) ? ' ✓' : ''}</span>`).join('')}</div>`;
+}
+
+/** Carrousel horizontal : glisser du doigt, flèches ou points ; les illustrations s'ajustent à la largeur. */
+function bindCarousel() {
+  const rc = document.getElementById('rc');
+  if (!rc) return;
+  introSig = '';
+  introDyn();
+  const fit = () =>
+    rc.querySelectorAll('.rc-vis').forEach((v) => {
+      const inner = v.querySelector('.rc-scale') as HTMLElement;
+      inner.style.transform = 'none';
+      const k = Math.min(1, (v as HTMLElement).clientWidth / Math.max(1, inner.scrollWidth), 230 / Math.max(1, inner.scrollHeight));
+      inner.style.transform = `scale(${k})`;
+      (v as HTMLElement).style.height = `${Math.ceil(inner.scrollHeight * k) + 6}px`;
+    });
+  fit();
+  requestAnimationFrame(fit);
+  const dots = () => {
+    const i = Math.round(rc.scrollLeft / Math.max(1, rc.clientWidth));
+    if (i !== ui.ruleSlide) navigator.vibrate?.(8);
+    ui.ruleSlide = i;
+    document.querySelectorAll('.rc-dots button').forEach((d, k) => d.classList.toggle('on', k === i));
+  };
+  rc.addEventListener('scroll', () => requestAnimationFrame(dots), { passive: true });
+  // souris / stylet : un glissé horizontal change d'étape (au doigt, le défilement natif s'en charge)
+  let x0: number | null = null;
+  rc.addEventListener('pointerdown', (e) => (x0 = e.pointerType === 'touch' ? null : e.clientX));
+  rc.addEventListener('pointerup', (e) => {
+    if (x0 == null) return;
+    const dx = e.clientX - x0;
+    x0 = null;
+    if (Math.abs(dx) > 40) goSlide(ui.ruleSlide + (dx < 0 ? 1 : -1));
+  });
+  window.addEventListener('resize', fit);
+}
+function goSlide(i: number) {
+  const rc = document.getElementById('rc');
+  if (!rc) return;
+  const n = rc.children.length;
+  ui.ruleSlide = Math.max(0, Math.min(n - 1, i));
+  rc.scrollTo({ left: ui.ruleSlide * rc.clientWidth, behavior: 'smooth' });
 }
 
 // ------------------------------------------------------------ avatars
@@ -688,8 +787,9 @@ function blackjackScreen(g: any): Screen {
   if (g.phase === 'dealer') status = 'La banque joue…';
   if (me?.status === 'bust' && g.phase !== 'result') status = '💥 Sauté… on attend la fin de la main';
   if (me?.status === 'blackjack' && g.phase !== 'result') status = '⭐ BLACK JACK ! Attends la banque…';
+  if (g.suspense) status = '<span class="bj-susp">🥁 Suspense… regarde la télé !</span>';
   return {
-    key: 'bj-wait' + JSON.stringify([g.phase, g.round, g.activeId, me?.cards.length, g.dealer.cards.length, g.dealer.total, !!o]),
+    key: 'bj-wait' + JSON.stringify([g.phase, g.round, g.activeId, me?.cards.length, me?.total, me?.status, g.dealer.cards.length, g.dealer.total, g.suspense, !!o]),
     html: () => `${head}${dealer}${mine}<div class="center" style="margin-top:16px;font-size:19px">${status}</div>${o ? label[o.result] : ''}`,
   };
 }
@@ -908,7 +1008,7 @@ function bindGuichet(target: number) {
       ghost.className = 'gu-ghost';
       ghost.innerHTML = billHtml(v, 96);
       document.body.appendChild(ghost);
-      const move = (x: number, y: number) => (ghost.style.transform = `translate(${x - 52}px, ${y - 28}px) rotate(-6deg)`);
+      const move = (x: number, y: number) => (ghost.style.transform = `translate(${x / pz - 52}px, ${y / pz - 28}px) rotate(-6deg)`);
       move(pe.clientX, pe.clientY);
       const onMove = (ev: PointerEvent) => move(ev.clientX, ev.clientY);
       const onUp = (ev: PointerEvent) => {
@@ -1026,6 +1126,7 @@ document.addEventListener('click', (e) => {
     case 'ready':
     case 'unready':
       send('ready', { ready: a === 'ready' });
+      introSig = '';
       navigator.vibrate?.(40);
       break;
     case 'avatar-edit':
@@ -1117,6 +1218,15 @@ document.addEventListener('click', (e) => {
       break;
     case 'sb:lock':
       send('sicbo:lock');
+      break;
+    case 'rc-prev':
+      goSlide(ui.ruleSlide - 1);
+      break;
+    case 'rc-next':
+      goSlide(ui.ruleSlide + 1);
+      break;
+    case 'rc-go':
+      goSlide(Number(el.dataset.i));
       break;
     case 'bar-empty':
       ui.barLayers = [];

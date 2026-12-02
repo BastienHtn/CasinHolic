@@ -13,6 +13,8 @@ export const TABLE = { x: 40, y: 150, w: 840, h: 710 };
 const PRESENT = [0, 1, 2].map((i) => ({ x: 360 + i * 90, y: 690 }));
 const CUP_REST = { x: 740, y: 520 };
 const CUP_MID = { x: 460, y: 500 };
+/** Où le croupier pose le couvercle pendant le lancer (repère table, sur le tapis à droite). */
+export const LID_REST = { x: 800, y: 690 };
 // le gobelet se vide légèrement à droite du centre, en hauteur : la bouche lâche les dés au-dessus du centre du tapis
 const THROW_AT = { x: 600, y: 560 };
 const THROW_H = 230;
@@ -144,8 +146,9 @@ export class SicBoScene extends Scene {
       y = lerp(lerp(CUP_MID.y, THROW_AT.y, k), CUP_REST.y, back);
       h = lerp(lerp(130, THROW_H, k), 0, back);
       tilt = lerp(k * 2.05, 0, back);
-      lidLift = seg(t, ROLL.throw + 0.05, ROLL.throw + 0.35) * (1 - back);
     }
+    // le couvercle est retiré et posé sur le tapis AVANT que le gobelet bascule, puis remis quand il est revenu
+    lidLift = seg(t, ROLL.throw - 0.38, ROLL.throw - 0.05) * (1 - seg(t, 6.95, 7.45));
     Object.assign(c, { x, y, h, tilt, lid, lidLift, shake });
 
     // dés
@@ -273,14 +276,18 @@ export class SicBoScene extends Scene {
     const g = s.game;
     const showWin = this.revealed && g.dice;
     const bettors: Record<string, string[]> = {};
+    const totals: Record<string, number> = {};
+    const byPlayer: Record<string, { key: string; amount: number }[]> = {};
     for (const b of g.bets) {
       const p = this.ctx.player(b.pid);
-      (bettors[b.key] ??= []).push(`<span class="sb-chip" title="${esc(p?.name ?? '')}">${avatarHtml(p?.avatar, p?.color, 20)}<sub>${b.amount}</sub></span>`);
+      (bettors[b.key] ??= []).push(`<span class="sb-chip" title="${esc(p?.name ?? '')}">${avatarHtml(p?.avatar, p?.color, 24)}<sub>${b.amount}</sub></span>`);
+      totals[b.key] = (totals[b.key] ?? 0) + b.amount;
+      (byPlayer[b.pid] ??= []).push({ key: b.key, amount: b.amount });
     }
     const cell = (key: string, label: string, cls = '') => {
       const info = SICBO_BETS[key];
       const won = showWin && sicboPay(key, g.dice) !== 0;
-      return `<div class="sb-cell ${cls} ${won ? 'win' : showWin ? 'dim' : ''}"><div class="lb">${label}</div><div class="py">${payoutLabel(info.payout)}${key[0] === 'c' ? '/dé' : ''}</div><div class="bt">${(bettors[key] ?? []).join('')}</div></div>`;
+      return `<div class="sb-cell ${cls} ${won ? 'win' : showWin ? 'dim' : ''}"><div class="lb">${label}</div><div class="py">${payoutLabel(info.payout)}${key[0] === 'c' ? '/dé' : ''}</div><div class="bt">${(bettors[key] ?? []).join('')}</div>${totals[key] ? `<span class="sb-tot">${totals[key]}</span>` : ''}</div>`;
     };
     const board = `<div class="sb-board">
       <div class="sb-row r3">${cell('petit', 'PETIT<small>4 – 10</small>', 'big')}${cell('triple', `TRIPLE<small>${diceHtml([6, 6, 6], 16, 2)}</small>`, 'big red')}${cell('grand', 'GRAND<small>11 – 17</small>', 'big')}</div>
@@ -315,7 +322,22 @@ export class SicBoScene extends Scene {
         <div class="hud-title" style="display:flex;align-items:center;justify-content:center">${banner}</div><div style="color:#9fb8a8;font-size:18px">${sub}</div></div>
       ${hist ? `<div class="sb-hist" style="left:56px;top:${TABLE.y + 24}px">${hist}</div>` : ''}
       <div class="hud-box" style="left:910px;top:24px;width:670px;height:852px;padding:14px">${board}</div>
-      ${outcomes ? `<div class="hud-box" style="left:40px;top:790px;width:840px;text-align:center;font-size:19px;line-height:1.9">${outcomes}</div>` : ''}`;
+      ${outcomes ? `<div class="hud-box" style="left:40px;top:790px;width:840px;text-align:center;font-size:19px;line-height:1.9">${outcomes}</div>` : this.betsSummary(g, byPlayer)}`;
+  }
+
+  /** Bandeau des mises de chacun (lisible de loin) : avatar, nom, puis ses paris en jetons. */
+  private betsSummary(g: any, byPlayer: Record<string, { key: string; amount: number }[]>) {
+    const ids = Object.keys(byPlayer);
+    if (!ids.length) return '';
+    const rows = ids
+      .map((id) => {
+        const p = this.ctx.player(id);
+        const locked = g.locked.includes(id);
+        const bets = byPlayer[id].map((b) => `<span class="sb-bet"><b>${b.amount}</b>${esc(SICBO_BETS[b.key]?.short ?? b.key)}</span>`).join('');
+        return `<div class="sb-who" style="--c:${p?.color}">${avatarHtml(p?.avatar, p?.color, 30)}<span class="nm">${esc(p?.name ?? '')}${locked ? ' ✓' : ''}</span>${bets}</div>`;
+      })
+      .join('');
+    return `<div class="hud-box sb-sum" style="left:40px;top:770px;width:840px">${rows}</div>`;
   }
 
   // ------------------------------------------------------------ frame
@@ -360,10 +382,13 @@ export class SicBoScene extends Scene {
     this.cupG.position.set(c.x, c.y - c.h);
     this.cupG.rotation = -c.tilt;
     const m = this.mouth();
-    const lidUp = c.lid * 70 + c.lidLift * 160;
-    this.lidG.position.set(m.x - Math.sin(c.tilt) * lidUp, m.y - m.h - Math.cos(c.tilt) * lidUp - c.lidLift * 40);
-    this.lidG.rotation = -c.tilt * (1 - c.lidLift) - c.lidLift * 0.6;
-    this.lidG.alpha = 1 - c.lidLift * 0.9;
+    const lidUp = c.lid * 70;
+    const u = ease.inOut(c.lidLift);
+    const ax = m.x - Math.sin(c.tilt) * lidUp;
+    const ay = m.y - m.h - Math.cos(c.tilt) * lidUp;
+    this.lidG.position.set(lerp(ax, LID_REST.x, u), lerp(ay, LID_REST.y, u) - Math.sin(u * Math.PI) * 120);
+    this.lidG.rotation = -c.tilt * (1 - u);
+    this.lidG.alpha = 1;
     this.dice.forEach((d, i) => {
       const cont = this.diceG[i];
       cont.visible = d.visible;

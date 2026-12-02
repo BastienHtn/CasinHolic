@@ -92,6 +92,8 @@ export class CourseScene extends Scene {
       this.raceStart = performance.now() - (g.raceElapsed ?? -3500);
       this.finished.clear();
       this.lastCount = 99;
+      this.rankKey = '';
+      this.leader = -1;
       sfx.fanfare();
     }
     if (g.phase === 'result' && this.resultKey !== `res-${g.round}`) {
@@ -148,10 +150,10 @@ export class CourseScene extends Scene {
             .join('')
         : '';
     this.hud.innerHTML = `${lanes}
-      <div class="hud-box" style="left:330px;top:24px;width:1250px;height:96px;text-align:center;display:flex;flex-direction:column;justify-content:center">
-        ${banner ? `<div class="hud-title">${banner}</div>` : ''}
+      <div class="hud-box" style="left:330px;top:24px;width:1250px;height:${g.phase === 'race' ? 112 : 96}px;text-align:center;display:flex;flex-direction:column;justify-content:center">
+        ${banner ? `<div class="hud-title ${g.phase === 'race' ? 'lr-title' : ''}">${banner}</div>` : ''}
         ${podium ? `<div style="font-size:26px">${podium}</div>` : ''}
-        <div id="live-rank" style="font-size:18px;color:#9fb8a8"></div>
+        ${g.phase === 'race' ? `<div id="live-rank" class="lr">${HORSES.map((h, i) => `<div class="lr-h" data-h="${i}" style="--hc:${h.color}"><b class="lr-n"></b><span class="lr-dot">${i + 1}</span>${h.name}</div>`).join('')}</div>` : ''}
       </div>
       ${outcomes ? `<div class="hud-box" style="left:330px;top:800px;width:1250px;text-align:center;font-size:20px">${outcomes}</div>` : ''}`;
   }
@@ -204,9 +206,40 @@ export class CourseScene extends Scene {
         this.gallopT = 0.07 + Math.random() * 0.05;
         sfx.gallop(0.08 + Math.random() * 0.08);
       }
-      const order = HORSES.map((_, i) => i).sort((a, b) => this.progress[b] - this.progress[a]);
-      const el2 = document.getElementById('live-rank');
-      if (el2) el2.innerHTML = order.map((h, k) => `<span style="margin:0 8px;color:${HORSES[h].color};${k === 0 ? 'font-size:24px;font-weight:800' : ''}">${k + 1}. ${HORSES[h].name}</span>`).join('');
+      this.updateRanking();
+    }
+  }
+
+  private rankKey = '';
+  private leader = -1;
+  /**
+   * Classement en direct : le 1er seul sur la ligne du haut, les autres en dessous dans l'ordre.
+   * Chaque cheval garde son étiquette, qui glisse vers sa nouvelle place (transition CSS) :
+   * quand la tête change, l'ancien leader descend et le nouveau monte, avec un éclair.
+   */
+  private updateRanking() {
+    const order = HORSES.map((_, i) => i).sort((a, b) => this.progress[b] - this.progress[a]);
+    const key = order.join();
+    const box = document.getElementById('live-rank');
+    if (!box || key === this.rankKey) return;
+    this.rankKey = key;
+    order.forEach((h, k) => {
+      const el = box.querySelector(`[data-h="${h}"]`) as HTMLElement | null;
+      if (!el) return;
+      el.classList.toggle('lead', k === 0);
+      el.style.left = k === 0 ? '50%' : `${10 + (k - 1) * 20}%`;
+      el.style.top = k === 0 ? '0px' : '44px';
+      (el.querySelector('.lr-n') as HTMLElement).textContent = k === 0 ? '🥇' : `${k + 1}e`;
+    });
+    if (order[0] !== this.leader) {
+      if (this.leader >= 0) {
+        const el = box.querySelector(`[data-h="${order[0]}"]`) as HTMLElement | null;
+        el?.classList.remove('swap');
+        void el?.offsetWidth;
+        el?.classList.add('swap');
+        sfx.whoosh();
+      }
+      this.leader = order[0];
     }
   }
 

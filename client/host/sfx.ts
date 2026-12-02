@@ -102,6 +102,18 @@ export const sfx = {
     tone(180, 0.25, { vol: 0.8, slideTo: 40 });
     noise(1.6, { freq: 6000, q: 0.3, vol: 0.25, type: 'highpass', delay: 0.05 });
   },
+  /** « Bass drop » du ralenti : grave qui plonge + souffle sourd + coup final. */
+  bassDrop() {
+    tone(150, 1.9, { type: 'sine', vol: 0.9, slideTo: 32, attack: 0.04 });
+    tone(75, 1.9, { type: 'triangle', vol: 0.45, slideTo: 24, attack: 0.04 });
+    noise(1.6, { freq: 900, q: 0.4, vol: 0.35, type: 'lowpass', slideTo: 80 });
+    noise(1.2, { freq: 3500, q: 0.5, vol: 0.08, type: 'bandpass', slideTo: 400, delay: 0.05 });
+  },
+  /** Impact à la fin du ralenti (la carte se pose face visible). */
+  slam() {
+    tone(90, 0.5, { vol: 0.9, slideTo: 40 });
+    noise(0.25, { freq: 1400, q: 0.6, vol: 0.6, type: 'lowpass', slideTo: 200 });
+  },
   whoosh() {
     noise(0.5, { freq: 400, q: 1, vol: 0.3, slideTo: 3000 });
   },

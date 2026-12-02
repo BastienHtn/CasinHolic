@@ -148,8 +148,15 @@ export class SlotsScene extends Scene {
     this.root.addChild(this.lever);
   }
 
+  /** Pour le gros plan 3D : fin prévue du tirage et moment du résultat. */
+  spinT0 = 0;
+  spinEnd = 0;
+  resultAt = 0;
+  slotPhase = '';
+
   update(s: any) {
     const g = s.game;
+    this.slotPhase = g.phase;
     if (g.phase === 'turn' && this.turnKey !== `t${g.turn}`) {
       this.turnKey = `t${g.turn}`;
       this.coin.visible = false;
@@ -160,6 +167,7 @@ export class SlotsScene extends Scene {
     if (g.phase === 'spin' && this.spinKey !== `s${g.turn}`) this.spin(g);
     if (['result', 'double', 'doubleResult'].includes(g.phase) && this.resultKey !== `r${g.turn}`) {
       this.resultKey = `r${g.turn}`;
+      this.resultAt = performance.now();
       this.ensureStopped(g);
       this.celebrate(g.result);
     }
@@ -179,6 +187,8 @@ export class SlotsScene extends Scene {
     const reels: SymbolId[] = g.reels;
     const total = g.spinMs / 1000;
     const durs = [1.5, 2.2, g.tease ? total - 0.3 : 2.9];
+    this.spinT0 = performance.now() - (g.spinElapsed ?? 0);
+    this.spinEnd = this.spinT0 + (durs[2] + 0.16) * 1000;
     this.teasing = false;
     this.bulbSpeed = 8;
     this.reels.forEach((reel, i) => {
@@ -348,8 +358,14 @@ export class SlotsScene extends Scene {
         <div class="hud-title" style="font-size:22px;margin-bottom:8px">CAGNOTTES</div>
         <div class="chips-list">${ranking}</div>
       </div>
-      <div class="hud-box" style="left:1215px;top:${120 + g.order.length * 36}px;width:360px;font-size:16px;line-height:1.6">
-        🍒🍒🍒 +1 · 🍋🍋🍋 +2 · 🔔🔔🔔 +3<br>💎💎💎 +5 · paire +1<br><b style="color:#ff2244">777</b> JACKPOT : vole ½ cagnotte du leader<br>🍺 = bois 1 de suite · 💀💀💀 = bois ½ cagnotte
+      <div class="hud-box pt" style="left:1215px;top:${120 + g.order.length * 36}px;width:360px">
+        <div class="pt-sec win"><div class="pt-h">✅ GAINS · dans la cagnotte</div>
+          <div class="pt-row"><span>🍒🍒🍒</span><b>+1</b></div><div class="pt-row"><span>🍋🍋🍋</span><b>+2</b></div>
+          <div class="pt-row"><span>🔔🔔🔔</span><b>+3</b></div><div class="pt-row"><span>💎💎💎</span><b>+5</b></div>
+          <div class="pt-row"><span>2 identiques</span><b>+1</b></div></div>
+        <div class="pt-sec jack"><div class="pt-h">⭐ JACKPOT</div><div class="pt-row"><span class="seven">777</span><b>vole ½ cagnotte du leader</b></div></div>
+        <div class="pt-sec lose"><div class="pt-h">❌ PERTES</div>
+          <div class="pt-row"><span>🍺</span><b>bois 1 par 🍺, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>bois ½ cagnotte</b></div></div>
       </div>
       <div style="position:absolute;left:500px;top:690px;width:600px;text-align:center;font-family:var(--title);font-size:${result.length > 40 ? 24 : 32}px;color:#ffcf4d;padding:0 16px">${esc(result)}</div>`;
   }

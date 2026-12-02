@@ -8,6 +8,11 @@ interface Hand { pid: string; cards: Card[]; bet: number; status: Status; double
 type Result = 'win' | 'blackjack' | 'push' | 'lose' | 'bust';
 
 const CARD_MS = 420; // rythme de distribution (animation TV)
+/**
+ * Carte décisive (21 pile ou « saute ») : la TV la montre au ralenti pendant SUSPENSE_MS.
+ * Pendant ce temps les téléphones la voient de dos et ne connaissent pas encore l'issue.
+ */
+export const SUSPENSE_MS = 2800;
 
 /**
  * Black Jack à la table Casinholic.
@@ -28,6 +33,8 @@ export class BlackjackGame implements Game {
   hidden = true;
   turnIndex = -1;
   outcome: Record<string, { give: number; drink: number; result: Result }> = {};
+  /** Carte décisive en cours de ralenti : 'pid:k' ou 'd:k'. */
+  suspense: { key: string; until: number } | null = null;
 
   constructor(private room: Room, private rounds: number) {}
 
@@ -46,6 +53,7 @@ export class BlackjackGame implements Game {
     this.hidden = true;
     this.turnIndex = -1;
     this.outcome = {};
+    this.suspense = null;
     // sabot de 2 jeux, rebattu à chaque main
     this.shoe = shuffle([0, 1].flatMap(() => SUITS.flatMap((s) => RANKS.map((r) => ({ r, s })))));
     this.room.after(30000, () => this.deal(), true);
@@ -82,7 +90,9 @@ export class BlackjackGame implements Game {
       h.bet *= 2;
       h.doubled = true;
       h.cards.push(this.draw());
-      h.status = handValue(h.cards).total > 21 ? 'bust' : 'stand';
+      const v = handValue(h.cards).total;
+      h.status = v > 21 ? 'bust' : 'stand';
+      if (v >= 21) this.markSuspense(`${h.pid}:${h.cards.length - 1}`);
       this.afterMove(h);
     }
   }
@@ -92,6 +102,7 @@ export class BlackjackGame implements Game {
     const v = handValue(h.cards).total;
     if (v > 21) h.status = 'bust';
     else if (v === 21) h.status = 'stand';
+    if (v >= 21) this.markSuspense(`${h.pid}:${h.cards.length - 1}`);
     this.afterMove(h);
   }
 
@@ -102,14 +113,29 @@ export class BlackjackGame implements Game {
   }
 
   /** Après un coup : on laisse l'animation de la carte se jouer puis on passe la main (ou on rejoue). */
+  private markSuspense(key: string) {
+    this.suspense = { key, until: Date.now() + SUSPENSE_MS };
+  }
+
   private afterMove(h: Hand) {
     const p = this.room.player(h.pid);
-    if (h.status === 'bust') {
-      this.room.fx(p, 'lose');
-      this.room.toast(`💥 ${p?.name} saute avec ${handValue(h.cards).total} !`);
+    const announce = () => {
+      if (h.status === 'bust') {
+        this.room.fx(p, 'lose');
+        this.room.toast(`💥 ${p?.name} saute avec ${handValue(h.cards).total} !`);
+      }
+    };
+    if (h.status === 'play') return this.room.after(20000, () => this.stand(h), true);
+    if (this.suspense) {
+      // ralenti sur la TV : l'issue n'est révélée (téléphones, toast, vibration) qu'à la fin
+      return this.room.after(SUSPENSE_MS, () => {
+        this.suspense = null;
+        announce();
+        this.room.after(h.status === 'bust' ? 1300 : 800, () => this.nextTurn());
+      });
     }
-    if (h.status === 'play') this.room.after(20000, () => this.stand(h), true);
-    else this.room.after(h.status === 'bust' ? 1400 : 700, () => this.nextTurn());
+    announce();
+    this.room.after(h.status === 'bust' ? 1400 : 700, () => this.nextTurn());
   }
 
   private deal() {
@@ -150,9 +176,15 @@ export class BlackjackGame implements Game {
     this.hidden = false;
     const alive = this.hands.some((h) => h.status === 'stand');
     const step = () => {
+      this.suspense = null;
       if (alive && handValue(this.dealer).total < DEALER_STANDS) {
         this.dealer.push(this.draw());
-        this.room.after(1100, step);
+        const v = handValue(this.dealer).total;
+        // la banque tombe pile sur 21 ou saute : ralenti
+        if (v >= 21) {
+          this.markSuspense(`d:${this.dealer.length - 1}`);
+          this.room.after(SUSPENSE_MS + 300, step);
+        } else this.room.after(1100, step);
       } else this.room.after(1300, () => this.resolve());
     };
     this.room.after(1300, step);
@@ -188,14 +220,28 @@ export class BlackjackGame implements Game {
     if (h && h.pid === p.id) this.room.after(800, () => this.stand(h));
   }
 
-  private handView(h: Hand) {
-    const v = handValue(h.cards);
-    return { pid: h.pid, cards: h.cards, bet: h.bet, status: h.status, doubled: h.doubled, total: v.total, soft: v.soft };
+  private suspKey() {
+    return this.suspense && Date.now() < this.suspense.until ? this.suspense.key : null;
   }
 
-  private dealerView() {
-    const cards = this.dealer.map((c, i) => (i === 1 && this.hidden ? null : c));
-    return { cards, total: handValue(cards).total, blackjack: !this.hidden && isBlackjack(this.dealer) };
+  /**
+   * Main vue par un téléphone (carte décisive cachée, de dos) ou par la TV (carte visible pour l'animation,
+   * mais total et statut encore masqués : l'étiquette ne doit pas gâcher le ralenti).
+   */
+  private handView(h: Hand, forPhone = false) {
+    const hk = this.suspKey();
+    const k = hk?.startsWith(`${h.pid}:`) ? Number(hk.split(':')[1]) : -1;
+    const cards = h.cards.map((c, i) => (forPhone && i === k ? null : c));
+    const v = handValue(k >= 0 ? h.cards.filter((_, i) => i !== k) : h.cards);
+    return { pid: h.pid, cards, bet: h.bet, status: k >= 0 ? 'play' : h.status, doubled: h.doubled, total: v.total, soft: v.soft };
+  }
+
+  private dealerView(forPhone = false) {
+    const hk = this.suspKey();
+    const k = hk?.startsWith('d:') ? Number(hk.split(':')[1]) : -1;
+    const cards = this.dealer.map((c, i) => ((i === 1 && this.hidden) || (forPhone && i === k) ? null : c));
+    const counted = this.dealer.map((c, i) => ((i === 1 && this.hidden) || i === k ? null : c));
+    return { cards, total: handValue(counted).total, blackjack: !this.hidden && k < 0 && isBlackjack(this.dealer) };
   }
 
   hostView() {
@@ -204,6 +250,7 @@ export class BlackjackGame implements Game {
       bets: [...this.bets].map(([pid, amount]) => ({ pid, amount })), locked: [...this.locked],
       hands: this.hands.map((h) => this.handView(h)), dealer: this.dealerView(),
       active: this.active?.pid ?? null, outcome: this.phase === 'result' ? this.outcome : null,
+      suspense: this.suspense && Date.now() < this.suspense.until ? { key: this.suspense.key, left: this.suspense.until - Date.now() } : null,
     };
   }
 
@@ -213,8 +260,9 @@ export class BlackjackGame implements Game {
     return {
       phase: this.phase, round: this.round, rounds: this.rounds,
       bet: this.bets.get(p.id) ?? null, locked: this.locked.has(p.id),
-      hand: h ? this.handView(h) : null, dealer: this.dealerView(),
-      isActive: act?.pid === p.id, activeId: act?.pid ?? null,
+      hand: h ? this.handView(h, true) : null, dealer: this.dealerView(true),
+      suspense: !!this.suspKey(),
+      isActive: act?.pid === p.id && act.status === 'play', activeId: act?.pid ?? null,
       canDouble: act?.pid === p.id && act.cards.length === 2,
       outcome: this.phase === 'result' ? this.outcome[p.id] ?? null : null,
     };

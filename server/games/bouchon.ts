@@ -2,8 +2,8 @@ import { LIMITS } from '../../shared/game-data.ts';
 import { rand } from '../util.ts';
 import { clampInt, type Game, type Player, type Room } from './game.ts';
 
-/** Vitesse de montée du multiplicateur : m(t) = e^(K·t), t en secondes. ×2 vers 5 s, ×3 vers 7,8 s. */
-export const BOUCHON_K = 0.14;
+/** Vitesse de montée du multiplicateur : m(t) = e^(K·t), t en secondes. ×2 vers 6 s, ×3 vers 9,5 s. */
+export const BOUCHON_K = 0.115; // un peu plus lent : le suspense a le temps de monter
 const CRASH_SCALE = 1.15;
 export const multAt = (ms: number) => Math.floor(Math.exp((BOUCHON_K * ms) / 1000) * 100) / 100;
 

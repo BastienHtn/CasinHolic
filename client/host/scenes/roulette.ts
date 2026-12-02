@@ -58,13 +58,25 @@ export class RouletteScene extends Scene {
   chipKeys = new Set<string>();
   resultShown = '';
   glowT = 0;
+  /** Zoom sur la bille en fin de lancer : 0 = vue normale, 1 = gros plan. */
+  zoomZ = 0;
+  zone = new Container();
+  restAt = 0;
   phase = '';
 
   constructor(ctx: Ctx, hud: HTMLDivElement) {
     super(ctx, hud);
+    const n0 = this.root.children.length;
     this.drawBowl();
     this.drawWheel();
     this.drawBall();
+    // la roue et la bille passent dans une « zone » qu'on peut zoomer (masque rond = le bol)
+    const parts = this.root.children.slice(n0);
+    parts.forEach((c) => this.zone.addChild(c));
+    this.root.addChildAt(this.zone, n0);
+    const m = new Graphics().circle(CX, CY, R_OUT + 12).fill('#fff');
+    this.root.addChild(m);
+    this.zone.mask = m;
     this.drawTapis();
     this.root.addChild(this.tapisGlow, this.chips, this.fx);
     this.badge.position.set(CX, CY);
@@ -263,6 +275,7 @@ export class RouletteScene extends Scene {
 
   private finishSpin() {
     this.mode = 'rest';
+    this.restAt = performance.now();
     this.wheelAngle = this.w0 + this.W;
     const a = pocketAngle(this.target);
     this.pocketGlow.clear();
@@ -388,6 +401,21 @@ export class RouletteScene extends Scene {
     }
     this.wheel.rotation = this.wheelAngle;
     this.ball.position.set(CX + Math.cos(this.ballWorld) * this.ballR, CY + Math.sin(this.ballWorld) * this.ballR);
+    // zoom : quand la bille ralentit et va tomber, on se rapproche ; on reste ~4 s sur le résultat
+    const u = this.mode === 'spin' ? clamp01((performance.now() - this.spinStart) / this.spinMs) : 0;
+    const want = (this.mode === 'spin' && u > 0.7) || (this.mode === 'rest' && performance.now() - this.restAt < 4500) ? 1 : 0;
+    this.zoomZ += (want - this.zoomZ) * Math.min(1, dt * (want ? 1.6 : 2.2));
+    this.applyZoom();
+  }
+
+  /** 2D : on agrandit la zone de la roue autour de la bille (la 3D rapproche sa caméra à la place). */
+  protected applyZoom() {
+    const z = ease.smooth(clamp01(this.zoomZ));
+    const fx = this.ball.x;
+    const fy = this.ball.y;
+    this.zone.pivot.set(fx, fy);
+    this.zone.position.set(lerp(fx, CX, z), lerp(fy, CY, z));
+    this.zone.scale.set(1 + 1.4 * z);
   }
 
   destroy() {

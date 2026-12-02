@@ -68,6 +68,21 @@ export class Roulette3DScene extends RouletteScene {
     scene.add(this.shards.group);
   }
 
+  /** 3D : la caméra glisse vers la bille quand elle va tomber, puis revient. */
+  protected applyZoom() {
+    if (!this.view3d || !this.ball3d) return;
+    const z = this.zoomZ * this.zoomZ * (3 - 2 * this.zoomZ);
+    const cam = this.view3d.camera;
+    const look0 = new THREE.Vector3(0, -0.05, 0.08);
+    const pos0 = new THREE.Vector3(0, 4.35, 3.05);
+    const ball = this.ball3d.position;
+    const dir = pos0.clone().sub(look0).normalize();
+    const look1 = ball.clone();
+    const pos1 = ball.clone().addScaledVector(dir, 2.1);
+    cam.position.lerpVectors(pos0, pos1, z);
+    cam.lookAt(look0.lerp(look1, z));
+  }
+
   // La 2D ne dessine plus la roue ni la bille (le tapis, les jetons et le badge restent).
   protected drawBowl() {}
   protected drawWheel() {}

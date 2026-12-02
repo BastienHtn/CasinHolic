@@ -59,6 +59,9 @@ function drawCard(c: Card | null, scale = 1) {
 export class BlackjackScene extends Scene {
   table = new Container();
   cardLayer = new Container();
+  /** Carte décisive à montrer au ralenti ('pid:k' ou 'd:k'). */
+  suspKey: string | null = null;
+  dim = new Graphics();
   sprites = new Map<string, { c: Container; card: Card | null; x: number; y: number; rot: number }>();
   slots: CardSlot[] = [];
   phase = '';
@@ -71,7 +74,9 @@ export class BlackjackScene extends Scene {
   constructor(ctx: Ctx, hud: HTMLDivElement) {
     super(ctx, hud);
     this.drawTable();
-    this.root.addChild(this.table, this.cardLayer, this.fx);
+    this.dim.rect(0, 0, 1600, 900).fill('#000');
+    this.dim.alpha = 0;
+    this.root.addChild(this.table, this.dim, this.cardLayer, this.fx);
   }
 
   protected drawTable() {
@@ -135,6 +140,7 @@ export class BlackjackScene extends Scene {
       if (g.phase === 'turn') sfx.beep();
     }
     this.phase = g.phase;
+    this.suspKey = g.suspense?.key ?? null;
     this.slots = this.layout(g);
     this.syncCards();
     if (g.phase === 'result' && this.resultKey !== `r${g.round}`) {
@@ -157,11 +163,17 @@ export class BlackjackScene extends Scene {
     const deal = this.phase === 'deal';
     const fresh = this.slots.filter((sl) => !this.sprites.has(sl.key)).sort((a, b) => a.order - b.order);
     fresh.forEach((sl, idx) => {
-      const c = drawCard(sl.card, this.cardScale);
+      const slow = sl.key === this.suspKey;
+      const c = drawCard(slow ? null : sl.card, this.cardScale);
       c.position.set(SHOE.x, SHOE.y);
       c.rotation = -0.4;
       c.scale.set(0.6);
       this.cardLayer.addChild(c);
+      if (slow) {
+        this.sprites.set(sl.key, { c, card: sl.card, x: sl.x, y: sl.y, rot: sl.rot });
+        this.slowMo2D(c, sl);
+        return;
+      }
       const delay = deal ? sl.order * DEAL_MS : idx * 0.15;
       gsap.to(c.position, { x: sl.x, y: sl.y, duration: 0.45, delay, ease: 'power2.out', onStart: () => sfx.chip() });
       gsap.to(c, { rotation: sl.rot, duration: 0.45, delay });
@@ -189,6 +201,39 @@ export class BlackjackScene extends Scene {
         sfx.thunk();
       }
     }
+  }
+
+  /**
+   * Ralenti de la carte décisive (~2,8 s, comme SUSPENSE_MS côté serveur) : elle arrive de dos en gros plan,
+   * la table s'assombrit, elle se retourne de plus en plus lentement sur un « bass drop », puis rejoint sa place.
+   */
+  protected slowMo2D(c: Container, sl: CardSlot) {
+    const S = 2.6;
+    const tl = gsap.timeline();
+    sfx.bassDrop();
+    tl.to(this.dim, { alpha: 0.62, duration: 0.5 }, 0);
+    tl.to(c.position, { x: 800, y: 430, duration: 0.8, ease: 'power2.out' }, 0);
+    tl.to(c, { rotation: 0, duration: 0.8 }, 0);
+    tl.to(c.scale, { x: S, y: S, duration: 0.8, ease: 'power2.out' }, 0);
+    // retournement : la première moitié va vite, la seconde ralentit fort
+    tl.to(c.scale, { x: 0, duration: 0.5, ease: 'power1.in' }, 0.8);
+    tl.add(() => {
+      const nc = drawCard(sl.card, this.cardScale);
+      nc.position.copyFrom(c.position);
+      nc.scale.set(0, S);
+      this.cardLayer.addChild(nc);
+      c.destroy({ children: true });
+      const sp = this.sprites.get(sl.key);
+      if (sp) sp.c = nc;
+      gsap
+        .timeline()
+        .to(nc.scale, { x: S, duration: 0.85, ease: 'expo.out', onComplete: () => sfx.slam() })
+        .to(nc.scale, { x: S * 1.08, y: S * 1.08, duration: 0.12, yoyo: true, repeat: 1 })
+        .to(nc.position, { x: sl.x, y: sl.y, duration: 0.4, ease: 'power2.inOut' }, '+=0.15')
+        .to(nc, { rotation: sl.rot, duration: 0.4 }, '<')
+        .to(nc.scale, { x: 1, y: 1, duration: 0.4, ease: 'power2.inOut' }, '<')
+        .to(this.dim, { alpha: 0, duration: 0.4 }, '<');
+    }, 1.3);
   }
 
   protected celebrate(g: any) {

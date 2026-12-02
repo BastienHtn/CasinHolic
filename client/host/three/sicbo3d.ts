@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ROLL } from '../../../shared/sicbo.ts';
-import { CUP_H, DIE, SicBoScene, TABLE } from '../scenes/sicbo.ts';
+import { CUP_H, DIE, LID_REST, SicBoScene, TABLE } from '../scenes/sicbo.ts';
 import type { Ctx } from '../scenes/base.ts';
 import { canvasTexture, casinoLights, disposeTree, gold, makeView, mat, mesh, Shards } from './kit.ts';
 import type { View3D } from './stage3d.ts';
@@ -172,8 +172,7 @@ export class SicBo3DScene extends SicBoScene {
     const knob = mesh(new THREE.IcosahedronGeometry(0.11, 0), mat(0xe0354f, { roughness: 0.3, emissive: 0x400010 }));
     knob.position.y = 0.58;
     this.lid3.add(knob);
-    this.cup3.add(this.lid3);
-    scene.add(this.cup3);
+    scene.add(this.cup3, this.lid3); // couvercle indépendant : il quitte le gobelet avant la bascule
   }
 
   tick(dt: number) {
@@ -183,10 +182,15 @@ export class SicBo3DScene extends SicBoScene {
     this.cup3.position.copy(to3(c.x, c.y, c.h));
     this.cup3.rotation.set(0, 0, c.tilt);
     const H = CUP_H * S;
-    this.lid3.position.set(-c.lidLift * 0.5, H + (c.lid * 0.75 + c.lidLift * 1.2), 0);
-    this.lid3.rotation.z = c.lidLift * 0.7;
-    this.lidMat.opacity = 1 - c.lidLift * 0.85;
-    this.lid3.visible = c.lidLift < 0.98;
+    // couvercle : posé sur la bouche du gobelet, ou soulevé tout droit puis posé sur le tapis à droite
+    this.cup3.updateMatrixWorld();
+    const att = this.cup3.localToWorld(new THREE.Vector3(0, H + c.lid * 0.75, 0));
+    const rest = to3(LID_REST.x, LID_REST.y, 0);
+    const u = c.lidLift < 0.5 ? 2 * c.lidLift * c.lidLift : 1 - Math.pow(-2 * c.lidLift + 2, 2) / 2;
+    this.lid3.position.copy(att.lerp(rest, u));
+    this.lid3.position.y += Math.sin(u * Math.PI) * 1.4;
+    this.lid3.quaternion.copy(this.cup3.quaternion).slerp(new THREE.Quaternion(), u);
+    this.lidMat.opacity = 1;
     this.dice.forEach((d, i) => {
       const m = this.dice3[i];
       m.visible = d.visible;

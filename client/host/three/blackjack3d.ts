@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
+import { sfx } from '../sfx.ts';
 import { isRed, type Card } from '../../../shared/blackjack.ts';
 import { BlackjackScene, CARD_H, CARD_W, SHOE, TABLE, type CardSlot } from '../scenes/blackjack.ts';
 import type { Ctx } from '../scenes/base.ts';
@@ -17,8 +18,16 @@ const DEAL_MS = 0.42;
  * Table de Black Jack low-poly : feutre en demi-ellipse, bourrelet en cuir, sabot, rack à jetons,
  * croupier stylisé et lampe au-dessus. Les cartes sont de vraies cartes 3D distribuées depuis le sabot.
  */
+/** Caméra de la table (vue d'ensemble). */
+const CAM_POS = new THREE.Vector3(0, 9.2, 9.6);
+const CAM_LOOK = new THREE.Vector3(0, -0.2, 0.9);
+
 export class Blackjack3DScene extends BlackjackScene {
   view3d: View3D;
+  /** Gros plan du ralenti : 0 = vue de la table, 1 = sur la carte. */
+  zk = 0;
+  zkWas = 0;
+  focus = new THREE.Vector3();
   cards3d = new Map<string, { m: THREE.Mesh; card: Card | null }>();
   faceMats = new Map<string, THREE.Material>();
   backMat: THREE.Material;
@@ -38,8 +47,8 @@ export class Blackjack3DScene extends BlackjackScene {
     this.bannerTop = 818; // le croupier reste visible en haut
     this.view3d = makeView({ x: 0, y: 0, w: 1600, h: 900 }, 38);
     const { scene, camera } = this.view3d;
-    camera.position.set(0, 9.2, 9.6);
-    camera.lookAt(0, -0.2, 0.9);
+    camera.position.copy(CAM_POS);
+    camera.lookAt(CAM_LOOK);
     camera.updateMatrixWorld();
     casinoLights(scene, { size: 9, key: new THREE.Vector3(2, 10, 6), target: new THREE.Vector3(0, 0, 1) });
     const lampLight = new THREE.SpotLight(0xffe2a8, 60, 20, 0.75, 0.55, 1.3);
@@ -269,6 +278,25 @@ export class Blackjack3DScene extends BlackjackScene {
     this.chips?.clear();
   }
 
+  /** Pas de ralenti 2D (calque Pixi caché) : la 3D a le sien. */
+  protected slowMo2D() {}
+
+  /** Ralenti 3D : la caméra plonge sur la carte, qui se retourne de plus en plus lentement, puis se pose. */
+  private slowMo3D(m: THREE.Mesh, sl: CardSlot) {
+    const t = this.target(sl);
+    this.focus.set(t.x, 0.9, t.z);
+    sfx.bassDrop();
+    const tl = gsap.timeline();
+    tl.to(this, { zk: 1, duration: 0.8, ease: 'power2.out' }, 0);
+    tl.to(m.position, { x: t.x, z: t.z, duration: 0.8, ease: 'power2.out' }, 0);
+    tl.to(m.position, { y: 0.9, duration: 0.8, ease: 'power2.out' }, 0);
+    tl.to(m.rotation, { y: -sl.rot, x: -0.9, duration: 0.8 }, 0);
+    tl.to(m.rotation, { z: 0, duration: 1.35, ease: 'expo.out', onComplete: () => sfx.slam() }, 0.8);
+    tl.to(m.rotation, { x: 0, duration: 0.3 }, 2.25);
+    tl.to(m.position, { y: t.y, duration: 0.3, ease: 'power2.in' }, 2.25);
+    tl.to(this, { zk: 0, duration: 0.6, ease: 'power2.inOut' }, 2.3);
+  }
+
   protected syncCards() {
     super.syncCards();
     if (!this.view3d) return;
@@ -281,6 +309,11 @@ export class Blackjack3DScene extends BlackjackScene {
       m.position.copy(SHOE3);
       m.rotation.set(0, 0.35, Math.PI); // face cachée dans le sabot
       this.view3d.scene.add(m);
+      if (sl.key === this.suspKey) {
+        this.cards3d.set(sl.key, { m, card: sl.card });
+        this.slowMo3D(m, sl);
+        return;
+      }
       const target = this.target(sl);
       const delay = deal ? sl.order * DEAL_MS : idx * 0.15;
       const tl = gsap.timeline({ delay });
@@ -363,6 +396,16 @@ export class Blackjack3DScene extends BlackjackScene {
   tick(dt: number) {
     super.tick(dt);
     this.t3 += dt;
+    // caméra : vue de la table ↔ gros plan sur la carte en ralenti
+    const z = this.zk * this.zk * (3 - 2 * this.zk);
+    if (z > 0.0005 || this.zkWas > 0.0005) {
+      const cam = this.view3d.camera;
+      const close = this.focus.clone().add(new THREE.Vector3(0, 3.4, 3.2));
+      cam.position.lerpVectors(CAM_POS, close, z);
+      cam.lookAt(CAM_LOOK.clone().lerp(this.focus, z));
+      cam.updateMatrixWorld();
+    }
+    this.zkWas = z;
     if (this.dealerHead) this.dealerHead.rotation.y = Math.sin(this.t3 * 0.6) * 0.25;
     this.shards.update(dt);
   }

@@ -153,7 +153,7 @@ function setScene(game: GameId | null) {
     : { roulette: RouletteScene, slots: SlotsScene, bouchon: BouchonScene, course: CourseScene, blackjack: BlackjackScene, sicbo: SicBoScene, pachinko: PachinkoScene, guichet: GuichetScene, bar: BarScene }[game];
   scene = new Ctor(ctx, hudInner);
   world.addChild(scene.root);
-  if (location.port === "5173") (window as any).__scene = scene; // inspection en dev (vite)
+  if (location.port === "5173") Object.assign(window as any, { __scene: scene, __gsap: gsap }); // inspection en dev (vite)
 }
 
 // ------------------------------------------------------------ connexion
@@ -202,6 +202,7 @@ function render() {
   if (showGame && scene) scene.update(s);
   $('#hud').style.opacity = s.mode === 'game' ? '1' : '0.25';
   renderOverlay();
+  requestAnimationFrame(fitOverlay);
 }
 
 // ------------------------------------------------------------ QR code pour rejoindre (salon + pendant la soirée)
@@ -265,6 +266,21 @@ function renderSidebar() {
   $('#side-qr-box').onclick = showBigQr;
   $('#side-qr-box').onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && showBigQr();
 }
+
+/**
+ * Fenêtre du dessus (salon, distribution, fin de soirée…) : si elle ne tient pas en hauteur ou en largeur
+ * dans la zone de jeu, on la réduit d'un cran au lieu de la couper.
+ */
+function fitOverlay() {
+  const ov = $('#overlay');
+  const el = ov.firstElementChild as HTMLElement | null;
+  if (!el) return;
+  el.style.zoom = '1';
+  const ratio = Math.min(1, (ov.clientHeight - 16) / el.scrollHeight, (ov.clientWidth - 16) / el.scrollWidth);
+  if (ratio < 0.999) el.style.zoom = String(Math.max(0.5, Math.floor(ratio * 100) / 100));
+}
+new ResizeObserver(() => requestAnimationFrame(fitOverlay)).observe($('#overlay'));
+new MutationObserver(() => requestAnimationFrame(fitOverlay)).observe($('#overlay'), { childList: true });
 
 function renderOverlay() {
   const s = state;
@@ -489,10 +505,10 @@ function renderSettings() {
   const soft = !!st.soft;
   el.innerHTML = `<h2 class="gold">La soirée</h2>
     <div class="seg mode-seg" data-nosoft><button data-mode="classic" class="${soft ? '' : 'on'}">🍺 Classique<br><small>on boit, on distribue</small></button><button data-mode="soft" class="${soft ? 'on' : ''}">💰 Soft<br><small>sans alcool, aux jetons</small></button></div>
-    ${st.tables.map((t: any) => `<div class="set-row"><span class="ic">${GAME_INFO[t.game as GameId].icon}</span>
+    <div class="games-list">${st.tables.map((t: any) => `<div class="set-row ${t.enabled ? '' : 'off'}"><span class="ic">${GAME_INFO[t.game as GameId].icon}</span>
       <span class="lbl">${GAME_INFO[t.game as GameId].name}<small>${GAME_INFO[t.game as GameId].unit}</small></span>
       <input type="number" min="1" max="20" value="${t.rounds}" data-rounds="${t.game}" />
-      <input type="checkbox" ${t.enabled ? 'checked' : ''} data-enable="${t.game}" /></div>`).join('')}
+      <input type="checkbox" ${t.enabled ? 'checked' : ''} data-enable="${t.game}" /></div>`).join('')}</div>
     ${soft ? `<div class="soft-note">💰 Chacun démarre avec ${SOFT_START} jetons et joue pour soi : on gagne et on perd des jetons, personne ne donne rien aux autres. Pas d’événements surprise. La machine à sous ferme la soirée (le 777 vole le 1er du classement). Classement au total de jetons.</div>` : `<div><div style="margin-bottom:6px;font-weight:600">Intensité</div><div class="seg">${INTENSITIES.map((i) => `<button data-int="${i.id}" class="${st.intensity === i.id ? 'on' : ''}">${i.label}<br><small>×${i.mult}</small></button>`).join('')}</div></div>
     <div class="set-row"><span class="ic">🎲</span><span class="lbl">Événements surprise<small>Happy Hour, Tournée, Vengeance…</small></span><input type="checkbox" ${st.events ? 'checked' : ''} id="ev" /></div>`}
     <button class="big-btn" id="start" ${state.players.filter((p: any) => p.connected).length < 2 ? 'disabled' : ''}>Lancer la soirée</button>
@@ -543,36 +559,44 @@ setInterval(() => {
 }, 200);
 
 $('#skip').onclick = () => act('host:skip');
-// ------------------------------------------------------------ taille de l'affichage (A− / A+)
-// Utile sur projecteur ou TV : réduit toute l'interface pour qu'elle tienne à l'écran sans défilement.
-const ZOOM_KEY = 'casinholic-zoom';
+// ------------------------------------------------------------ taille de l'affichage (auto + A− / A+)
+// L'interface est dessinée pour un écran de référence de 1600×900 pixels CSS. Au lancement et à chaque
+// redimensionnement, on calcule le zoom qui la fait tenir (largeur ET hauteur) : portable, TV 1080p en densité 2,
+// projecteur, écran 4K… Les boutons A− / A+ ajoutent un réglage personnel (mémorisé) par-dessus.
+const REF_W = 1600;
+const REF_H = 900;
+const ADJ_KEY = 'casinholic-zoom-adj';
+localStorage.removeItem('casinholic-zoom'); // ancien réglage absolu, remplacé par l'ajustement relatif
+let zoomAdj = Number(localStorage.getItem(ADJ_KEY)) || 1;
 function autoZoom() {
-  // première ouverture : si l'écran est « petit » en pixels CSS (TV 1080p en densité 2 → 960 px), on réduit d'office
-  const w = window.innerWidth;
-  return w >= 1400 ? 1 : Math.max(0.5, Math.round((w / 1500) * 20) / 20);
+  const fit = Math.min(window.innerWidth / REF_W, window.innerHeight / REF_H);
+  return Math.min(1.6, Math.max(0.45, fit));
 }
-zoom = Number(localStorage.getItem(ZOOM_KEY)) || autoZoom();
-function applyZoom(z: number) {
-  zoom = Math.min(1.5, Math.max(0.4, Math.round(z * 20) / 20));
+function applyZoom() {
+  zoom = Math.min(2, Math.max(0.35, Math.round(autoZoom() * zoomAdj * 100) / 100));
   document.documentElement.style.setProperty('--z', String(zoom));
-  $('#zoom-val').textContent = `${Math.round(zoom * 100)}%`;
+  $('#zoom-val').textContent = `${Math.round(zoomAdj * 100)}%`;
+  $('#zoom-val').title = `Taille ajustée de ${Math.round(zoomAdj * 100)} % (zoom réel ${Math.round(zoom * 100)} %)`;
   updateNarrow();
   layout();
 }
-/** Largeur réellement disponible pour l'interface (en tenant compte du réglage de taille). */
+/** Largeur réellement disponible pour l'interface (en tenant compte du zoom). */
 function updateNarrow() {
   document.documentElement.classList.toggle('narrow', window.innerWidth / zoom < 1250);
 }
-window.addEventListener('resize', updateNarrow);
-applyZoom(zoom);
-$('#zoom-out').onclick = () => {
-  applyZoom(zoom - 0.05);
-  localStorage.setItem(ZOOM_KEY, String(zoom));
+let zoomRaf = 0;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(zoomRaf);
+  zoomRaf = requestAnimationFrame(applyZoom);
+});
+applyZoom();
+const setAdj = (d: number) => {
+  zoomAdj = Math.min(1.6, Math.max(0.6, Math.round((zoomAdj + d) * 20) / 20));
+  localStorage.setItem(ADJ_KEY, String(zoomAdj));
+  applyZoom();
 };
-$('#zoom-in').onclick = () => {
-  applyZoom(zoom + 0.05);
-  localStorage.setItem(ZOOM_KEY, String(zoom));
-};
+$('#zoom-out').onclick = () => setAdj(-0.05);
+$('#zoom-in').onclick = () => setAdj(0.05);
 $('#render-mode').onclick = () => setRenderMode(renderMode === '3d' ? '2d' : '3d');
 const qb = $('#quality');
 qb.textContent = eco ? 'ÉCO' : 'HD';

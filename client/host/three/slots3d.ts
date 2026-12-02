@@ -26,6 +26,8 @@ const TOSS_TO = new THREE.Vector3(0, 0.03, 4.6); // …et retombe au sol, à l'a
 // cadrages caméra : normal, et pendant le lancer (on suit la pièce jusqu'au sol)
 const CAM_N = { pos: new THREE.Vector3(1.4, 4.2, 13.3), look: new THREE.Vector3(0.15, 3.55, 0) };
 const CAM_T = { pos: new THREE.Vector3(1.0, 3.4, 13.0), look: new THREE.Vector3(0.1, 1.9, 1.5) };
+/** Gros plan sur les rouleaux en fin de tirage. */
+const CAM_R = { pos: new THREE.Vector3(0.2, 3.7, 8.4), look: new THREE.Vector3(0.05, 3.3, 0) };
 // texture d'une facette au bon ratio (sinon les emojis sont étirés)
 const FACE_TW = 512;
 const FACE_TH = Math.round((FACE_TW * CHORD) / REEL_W);
@@ -78,6 +80,7 @@ export class Slots3DScene extends SlotsScene {
   tossFromX = 0;
   tossToX = 0;
   camK = 0;
+  camR = 0;
   revealRot = new THREE.Euler();
 
   constructor(ctx: Ctx, hud: HTMLDivElement) {
@@ -582,12 +585,18 @@ export class Slots3DScene extends SlotsScene {
       }
     } else (this.dim.material as THREE.MeshBasicMaterial).opacity = 0;
     const wantK = this.coinMode === 'toss' || this.coinMode === 'rest' ? 1 : 0;
-    if (Math.abs(wantK - this.camK) > 0.001) {
+    // gros plan sur les rouleaux : dernière seconde du tirage, puis ~2,5 s sur le résultat
+    const now = performance.now();
+    const wantR =
+      !wantK && ((this.slotPhase === 'spin' && now > this.spinEnd - 1100) || (this.slotPhase === 'result' && now - this.resultAt < 2600)) ? 1 : 0;
+    if (Math.abs(wantK - this.camK) > 0.001 || Math.abs(wantR - this.camR) > 0.001) {
       this.camK += (wantK - this.camK) * Math.min(1, dt * 3);
+      this.camR += (wantR - this.camR) * Math.min(1, dt * (wantR ? 3.2 : 2.4));
       const e = this.camK * this.camK * (3 - 2 * this.camK);
+      const r = this.camR * this.camR * (3 - 2 * this.camR);
       const cam = this.view3d.camera;
-      cam.position.lerpVectors(CAM_N.pos, CAM_T.pos, e);
-      cam.lookAt(new THREE.Vector3().lerpVectors(CAM_N.look, CAM_T.look, e));
+      cam.position.lerpVectors(CAM_N.pos, CAM_T.pos, e).lerp(CAM_R.pos, r);
+      cam.lookAt(new THREE.Vector3().lerpVectors(CAM_N.look, CAM_T.look, e).lerp(CAM_R.look, r));
       cam.updateMatrixWorld();
       this.placeResult();
     }
