@@ -40,6 +40,26 @@ const CSS = `
 .cz-spark{position:absolute;left:0;top:0;width:.22em;height:.22em;margin:-.11em;border-radius:50%;background:#fff3c4;box-shadow:0 0 .35em .08em #ffd25e}
 .cz-word{font-family:'Limelight','Righteous',serif;font-size:var(--cz-word,2.9em);letter-spacing:.04em;color:#f3d98d;text-shadow:0 .05em 0 #7a5a17,0 0 .35em rgba(243,217,141,.35);white-space:nowrap}
 .cz-word b{font-weight:400;color:#e0354f;text-shadow:0 .05em 0 #5a0714,0 0 .35em rgba(224,53,79,.35)}
+/* relief : la machine est un meuble extrudé (tranches vers le bas à droite), le mot est en lettres épaisses */
+.cz-top{box-shadow:inset 0 -.12em 0 #8a6420,inset 0 .08em 0 rgba(255,255,255,.55),.07em .05em 0 #a87b23,.14em .1em 0 #8a6420,.21em .15em 0 #6b4a10,.28em .2em 0 #4e350a}
+.cz-body{box-shadow:inset 0 .15em 0 rgba(255,255,255,.22),inset -.2em -.25em .5em rgba(0,0,0,.35),.07em .05em 0 #a87b23,.14em .1em 0 #5e0716,.21em .15em 0 #4a0511,.28em .2em 0 #38030c,.35em .25em 0 #2a0209,.4em .55em .7em rgba(0,0,0,.55)}
+.cz-window{box-shadow:inset .12em .25em .35em rgba(0,0,0,.75),inset -.05em -.05em 0 rgba(255,255,255,.12)}
+.cz-tray{box-shadow:inset .1em .18em .25em rgba(0,0,0,.8)}
+.cz-plate{box-shadow:.04em .05em 0 #8a6420}
+.cz-lever-base{box-shadow:.06em .05em 0 #3a3a3a,.12em .1em 0 #2a2a2a,.18em .15em 0 #1c1c1c}
+.cz-stick{box-shadow:.05em .04em 0 #5a5a5a}
+.cz-knob{box-shadow:.05em .06em 0 #5a0714,.1em .12em .15em rgba(0,0,0,.45)}
+/* enseigne néon : tubes presque blancs, halo coloré, petit grésillement de temps en temps */
+.cz-word{color:#fff4d6;letter-spacing:.06em;text-shadow:0 0 .03em #fff,0 0 .08em #ffe08a,0 0 .18em #ffbf3c,0 0 .38em #ff9d1e,0 0 .7em rgba(255,140,20,.8),0 0 1.2em rgba(255,120,0,.55),0 0 2em rgba(255,110,0,.35)}
+.cz-word b{color:#ffe6ee;text-shadow:0 0 .03em #fff,0 0 .08em #ff8fb0,0 0 .18em #ff3d75,0 0 .38em #ff1659,0 0 .7em rgba(255,20,90,.8),0 0 1.2em rgba(255,0,80,.55),0 0 2em rgba(255,0,80,.35);animation:cz-flick 7s linear infinite}
+.cz-word b i{font-style:normal;animation:cz-flick2 11s linear infinite}
+@keyframes cz-flick{0%,90%,100%{opacity:1}91%{opacity:.35}91.6%{opacity:1}92.4%{opacity:.5}93%{opacity:1}}
+@keyframes cz-flick2{0%,60%,100%{opacity:1}61%{opacity:.25}62%{opacity:.9}63.5%{opacity:.3}64%{opacity:1}}
+.cz-body{border-color:#ffd9e4;box-shadow:inset 0 .15em 0 rgba(255,255,255,.22),inset -.2em -.25em .5em rgba(0,0,0,.35),inset 0 0 .35em rgba(255,61,117,.55),0 0 .12em #ff3d75,0 0 .35em #ff1659,0 0 .8em rgba(255,20,90,.45),.07em .05em 0 #a87b23,.14em .1em 0 #5e0716,.21em .15em 0 #4a0511,.28em .2em 0 #38030c,.4em .5em .7em rgba(0,0,0,.5)}
+.cz-top{box-shadow:inset 0 -.12em 0 #8a6420,inset 0 .08em 0 rgba(255,255,255,.55),0 0 .12em #ffd76a,0 0 .4em rgba(255,191,60,.6),.07em .05em 0 #a87b23,.14em .1em 0 #8a6420,.21em .15em 0 #6b4a10}
+.cz-top i{background:#fffbe6;box-shadow:0 0 .2em #fff,0 0 .45em #ffd76a,0 0 .8em #ffb52e}
+.cz-window{border-color:#fff1c4;box-shadow:inset .12em .25em .35em rgba(0,0,0,.75),0 0 .1em #ffd76a,0 0 .3em rgba(255,191,60,.7)}
+@media (prefers-reduced-motion: reduce){.cz-word b,.cz-word b i{animation:none}}
 @keyframes cz-glow{0%{box-shadow:inset 0 .2em .4em rgba(0,0,0,.6),0 0 0 rgba(255,210,94,0)}25%{box-shadow:inset 0 .2em .4em rgba(0,0,0,.6),0 0 .9em .2em rgba(255,210,94,.75)}100%{box-shadow:inset 0 .2em .4em rgba(0,0,0,.6),0 0 0 rgba(255,210,94,0)}}
 `;
 
@@ -78,7 +98,7 @@ export function mountLogo(host: HTMLElement, opts: LogoOptions = {}) {
       <div class="cz-lever"><div class="cz-lever-base"></div><div class="cz-arm"><div class="cz-stick"></div><div class="cz-knob"></div></div></div>
       <div class="cz-sparks"></div>
     </div></div>
-    ${wordmark ? '<div class="cz-word">CASIN<b>HOLIC</b></div>' : ''}
+    ${wordmark ? '<div class="cz-word">CASIN<b>HOL<i>I</i>C</b></div>' : ''}
   </div>`;
   const root = host.querySelector('.cz-logo') as HTMLElement;
   const shake = root.querySelector('.cz-shake') as HTMLElement;

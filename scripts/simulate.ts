@@ -7,7 +7,7 @@ const URL = process.env.URL ?? 'http://localhost:3001';
 const N = Number(process.argv[2] ?? 4);
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const READY_DELAY = () => (JOIN ? 3000 + Math.random() * 9000 : 200);
+const READY_DELAY = () => (process.argv.includes('--slow-ready') ? 45000 : JOIN ? 3000 + Math.random() * 9000 : 200);
 const log = (...a: any[]) => console.log(new Date().toISOString().slice(14, 19), ...a);
 
 const joinIdx = process.argv.indexOf('--join');
