@@ -12,7 +12,6 @@ const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/Mise perdue, rien à boire/g, 'Tu perds ta mise'],
   [/tu bois 1 gorgée \(peu importe la mise\)/g, 'tu perds ta mise'],
   [/tu bois 1 🍺 \(peu importe la mise\)/g, 'tu perds ta mise'],
-  [/🍺🍺 \(2 ou 3 bières\) = tu bois 1 tout de suite · 💀💀💀 = CUL SEC/g, '🍺 = −1 par bière · 💀💀💀 = −½ cagnotte'],
   [/CHIPS = GORGÉES · PLEIN = CUL SEC \+ PATRON 👑/g, `1 JETON = 1 POINT · PLEIN = ${X} LA MISE`],
   [/1 jeton = 1 gorgée/g, '1 jeton = 1 point'],
   [/chacun distribue sa cagnotte EN SECRET/g, 'ta cagnotte s’ajoute à ton total de jetons'],

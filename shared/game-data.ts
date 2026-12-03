@@ -84,16 +84,20 @@ export const payoutLabel = (p: Payout) => (p === 'culsec' ? (softLabels ? `×${S
 // ---------------------------------------------------------------- Slots
 export type SymbolId = 'cherry' | 'lemon' | 'bell' | 'diamond' | 'seven' | 'beer' | 'skull';
 export const SYMBOLS: Record<SymbolId, { glyph: string; weight: number; triple: string }> = {
-  cherry: { glyph: '🍒', weight: 6, triple: '+1' },
-  lemon: { glyph: '🍋', weight: 5, triple: '+2' },
-  bell: { glyph: '🔔', weight: 4, triple: '+3' },
-  diamond: { glyph: '💎', weight: 3, triple: '+5' },
+  cherry: { glyph: '🍒', weight: 6, triple: '+2' },
+  lemon: { glyph: '🍋', weight: 5, triple: '+3' },
+  bell: { glyph: '🔔', weight: 4, triple: '+4' },
+  diamond: { glyph: '💎', weight: 3, triple: '+6' },
   seven: { glyph: '7', weight: 1.4, triple: 'JACKPOT' },
-  beer: { glyph: '🍺', weight: 2, triple: 'bois 1' },
+  beer: { glyph: '🍺', weight: 2, triple: 'bois 2' },
   skull: { glyph: '💀', weight: 2, triple: 'cul sec' },
 };
 export const SYMBOL_IDS = Object.keys(SYMBOLS) as SymbolId[];
-export const TRIPLE_GAIN: Partial<Record<SymbolId, number>> = { cherry: 1, lemon: 2, bell: 3, diamond: 5 };
+/** Gains de base (intensité « Soirée »), du plus fréquent au plus rare : une paire rapporte toujours moins qu'un triple. */
+export const PAIR_GAIN = 1;
+export const TRIPLE_GAIN: Partial<Record<SymbolId, number>> = { cherry: 2, lemon: 3, bell: 4, diamond: 6 };
+/** Jackpot quand personne n'a encore de cagnotte à voler. */
+export const JACKPOT_GAIN = 8;
 
 // ---------------------------------------------------------------- Course
 export const HORSES = [

@@ -4,7 +4,9 @@ import { clampInt, type Game, type Player, type Room } from './game.ts';
 
 /** Vitesse de montée du multiplicateur : m(t) = e^(K·t), t en secondes. ×2 vers 6 s, ×3 vers 9,5 s. */
 export const BOUCHON_K = 0.115; // un peu plus lent : le suspense a le temps de monter
-const CRASH_SCALE = 1.15;
+// Loi du point d'éclatement (voir launch) : 5 % de bouchons qui sautent d'entrée, sinon P(dépasser ×m) = 1,5 / m.
+const CRASH_SCALE = 1.5;
+const INSTANT_POP = 0.05;
 export const multAt = (ms: number) => Math.floor(Math.exp((BOUCHON_K * ms) / 1000) * 100) / 100;
 
 export class BouchonGame implements Game {
@@ -81,11 +83,11 @@ export class BouchonGame implements Game {
 
   private launch() {
     this.phase = 'rising';
+    // Loi « équitable » : pour tout objectif ×m ≥ 1,5, chances × gain = 0,95 × 1,5 ≈ 1,43 → aucun moment d'encaisser
+    // n'est favorisé, viser ×2 ou ×10 rapporte autant en moyenne. Chances de passer : ×2 71 %, ×3 48 %, ×5 29 %, ×10 14 %.
+    // Les 5 % de bouchons qui sautent d'entrée évitent un ×1,5 garanti (encaisser tout de suite serait gratuit).
     const u = rand();
-    // Point d'éclatement « Pareto » : P(dépasser ×m) = CRASH_SCALE / m. Le facteur multiplie toutes les chances
-    // à l'identique (aucune valeur ni aucun joueur favorisé) : chaque stratégie rapporte en moyenne pareil.
-    // 1,15 → 57 % de chances de passer ×2 (contre 48 % avant) et plus d'explosion immédiate sous ×1,15.
-    this.crashAt = Math.max(1, Math.min(30, Math.floor((CRASH_SCALE / (1 - u)) * 100) / 100));
+    this.crashAt = rand() < INSTANT_POP ? 1 : Math.max(1, Math.min(30, Math.floor((CRASH_SCALE / (1 - u)) * 100) / 100));
     for (const p of this.room.players) {
       if (!(p.id in this.bets)) continue;
       this.room.stake(p, this.bets[p.id]);

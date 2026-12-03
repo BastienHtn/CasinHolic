@@ -597,18 +597,12 @@ function slotsScreen(g: any): Screen {
       bind: () => bindLever(),
     };
   }
-  if (g.phase === 'turn' && !g.canVote)
-    return {
-      key: 'sl-novote' + g.turn,
-      html: () => `${top}<div class="center"><div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 96) : ''}</div><div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>va tirer le levier… Regarde la télé !</p></div>
-        <p class="center muted">Plus assez de tirages pour une série de 3 bons pronos : pas de pari pour toi.</p>`,
-    };
   if (g.phase === 'turn')
     return {
       key: 'sl-vote' + g.turn + g.myVote,
       html: () => `${top}<div class="center"><div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 96) : ''}</div><div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>va tirer le levier… Tu paries quoi ?</p></div>
         <div class="row2"><button class="btn ${g.myVote === 'win' ? 'green' : ''}" data-act="vote" data-v="win">👍 Gagné</button><button class="btn ${g.myVote === 'lose' ? 'pink' : ''}" data-act="vote" data-v="lose">👎 Perdu</button></div>
-        ${g.myStreak ? `<p class="center muted">🔮 Série : ${g.myStreak}/3</p>` : ''}`,
+        ${!g.voteStake ? '<p class="center muted">Pari sans enjeu : plus assez de tirages pour une série de 3. Juste pour l’honneur 😎</p>' : g.myStreak ? `<p class="center muted">🔮 Série : ${g.myStreak}/3</p>` : ''}`,
     };
   if (g.phase === 'spin')
     return { key: 'sl-spin' + g.turn, html: () => `${top}<div class="center" style="margin-top:30px"><div class="wait-anim">🎰</div><div class="title">Ça tourne…</div></div>` };
@@ -621,7 +615,9 @@ function slotsScreen(g: any): Screen {
   const vote =
     g.voteOk === null
       ? ''
-      : g.streakBonus
+      : g.voteFree
+        ? `<div class="verdict ${g.voteOk ? 'w' : 'l'}">${g.voteOk ? 'Bien vu ! 👍' : 'Raté !'} <small>(sans enjeu)</small></div>`
+        : g.streakBonus
         ? '<div class="verdict w">🔮 3 bons pronos d’affilée ! +1 gorgée à distribuer</div>'
         : g.voteOk
           ? `<div class="verdict w">Bien vu ! 👍 <small>(série ${g.myStreak}/3)</small></div>`
@@ -1012,7 +1008,7 @@ function guichetScreen(g: any): Screen {
   return {
     key: `gu-play-${g.round}`,
     html: () => `<div class="gu-top" id="gu-drop"><div class="gu-ask">Le croupier demande <b>${g.target} €</b></div><div class="gu-pile" id="gu-pile"></div><div class="gu-total" id="gu-total"></div></div>
-      <div class="gu-hint">↑ Glisse les liasses vers le comptoir · touche un billet posé pour le reprendre</div>
+      <div class="gu-hint">↑ GLISSE les liasses vers le comptoir (ne tape pas) · touche un billet posé pour le reprendre</div>
       <div class="gu-bundles">${BILLS.map((v) => `<div class="gu-b" data-v="${v}">${bundleHtml(v, 96)}</div>`).join('')}</div>`,
     bind: () => bindGuichet(g.target),
   };
@@ -1084,7 +1080,7 @@ function barScreen(g: any): Screen {
     html: () => `<div class="bar-top" id="bar-drop"><small class="bar-cust">🧑 ${esc(g.customer ?? '')} · ${n} couches · la commande est sur la télé 📺</small>
         <div id="bar-glass"></div><button class="btn bar-empty" data-act="bar-empty">Vider 🗑️</button></div>
       <div class="bar-msg" id="bar-msg"></div>
-      <div class="gu-hint">↑ Glisse une bouteille vers le verre pour verser (du bas vers le haut)</div>
+      <div class="gu-hint">↑ GLISSE une bouteille vers le verre du bas vers le haut (ne tape pas)</div>
       <div class="bar-bottles">${ui.barOrder.map((id) => `<div class="bar-slot" data-bottle="${id}">${bottleHtml(id)}</div>`).join('')}</div>`,
     bind: () => bindBar(n),
   };

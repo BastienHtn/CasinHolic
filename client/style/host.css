@@ -10,6 +10,8 @@
   --ink: #f6ecd8;
   --muted: #b7c4b5;
   --panel: linear-gradient(180deg, rgba(28, 10, 14, .93), rgba(12, 5, 8, .93));
+  /* grain de cuir léger, posé par-dessus le fond des encarts */
+  --leather: url('./leather.svg');
   --title: 'Righteous', 'Trebuchet MS', system-ui, sans-serif;
   --deco: 'Limelight', 'Righteous', serif;
   --text: 'Josefin Sans', 'Segoe UI', system-ui, sans-serif;
@@ -358,7 +360,7 @@ html.eco .badge.drink, html.eco .badge.culsec, html.eco #table-info .hh, html.ec
 
 /* Jeux de rapidité (Guichet, Bar) */
 .q-strip { position: absolute; left: 30px; right: 30px; top: 760px; height: 116px; display: flex; gap: 12px; justify-content: center; }
-.q-card { position: relative; flex: 0 1 260px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--panel); border: 2px solid color-mix(in srgb, var(--c) 60%, transparent); }
+.q-card { position: relative; flex: 0 1 260px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--leather), var(--panel); border: 2px solid color-mix(in srgb, var(--c) 60%, transparent); }
 .q-card.win { border-color: #ffe17a; box-shadow: 0 0 24px #ffe17a; animation: popin .5s cubic-bezier(.2,1.6,.4,1); }
 .q-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .q-info b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -463,9 +465,13 @@ html.eco .badge.drink, html.eco .badge.culsec, html.eco #table-info .hh, html.ec
   border-color: transparent;
   background:
     linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 22%, rgba(0,0,0,0) 70%, rgba(0,0,0,.28)) padding-box,
+    var(--leather) padding-box,
     var(--panel) padding-box,
     linear-gradient(155deg, #fff4c9 0%, #e8c56a 18%, #8a6418 46%, #e8c56a 70%, #5a3e0c 100%) border-box;
 }
+/* Cuir piqué : la surpiqûre dorée suit le bord, à l'intérieur du cadre */
+.panel { outline: 2px dashed rgba(232,197,106,.38); outline-offset: -10px; }
+.hud-box { outline: 1.5px dashed rgba(232,197,106,.3); outline-offset: -7px; }
 .panel {
   box-shadow:
     inset 0 1px 0 rgba(255,244,201,.35), inset 0 -14px 40px rgba(0,0,0,.45), inset 0 0 50px rgba(232,197,106,.06),
@@ -525,3 +531,7 @@ html.eco .hud-box { box-shadow: inset 0 1px 0 rgba(255,244,201,.3), 0 2px 0 #6b4
 .icon-btn:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 0 0 #22030a; }
 #room-chip { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 3px 0 #6b4a0e, 0 5px 0 #3e2a06, 0 8px 8px rgba(0,0,0,.5); text-shadow: 0 1px 0 rgba(255,255,255,.45); }
 html.eco #topbar { box-shadow: inset 0 1px 0 rgba(255,220,200,.25), 0 2px 0 #fff0b8, 0 4px 0 #e8c56a, 0 6px 0 #a87b23, 0 8px 0 #5a3e0c; }
+
+/* Machine à sous : pronos qui ne comptent plus pour la série */
+.no-stake{font-family:var(--title);font-size:24px;color:#ffcf4d;text-align:center;margin:0 0 8px;padding:6px 8px;border:2px dashed rgba(255,207,77,.5);border-radius:12px}
+.no-stake small{display:block;font-family:var(--text);font-size:14px;color:#cfd8d2;margin-top:2px}

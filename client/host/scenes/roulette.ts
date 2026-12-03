@@ -32,6 +32,8 @@ function tapisRects(): Record<string, Rect> {
   return r;
 }
 const RECTS = tapisRects();
+/** Case d'un numéro (« n17 ») — attention, « noir » commence aussi par n. */
+const isNum = (key: string) => /^n\d+$/.test(key);
 
 export class RouletteScene extends Scene {
   wheel = new Container();
@@ -162,11 +164,11 @@ export class RouletteScene extends Scene {
     for (const [key, r] of Object.entries(RECTS)) {
       const info = BETS[key];
       let fill = '#0d6b3d';
-      if (key.startsWith('n')) fill = CELL[numberColor(Number(key.slice(1)))];
+      if (isNum(key)) fill = CELL[numberColor(Number(key.slice(1)))];
       if (key === 'rouge') fill = CELL.rouge;
       if (key === 'noir') fill = CELL.noir;
       g.rect(r.x, r.y, r.w, r.h).fill(fill).stroke({ width: 2, color: '#e8d9a8' });
-      if (key.startsWith('n')) labels.push({ key, text: key.slice(1), size: 22 });
+      if (isNum(key)) labels.push({ key, text: key.slice(1), size: 22 });
       else if (key.startsWith('c')) labels.push({ key, text: '2:1', size: 15, sub: payoutLabel(info.payout) });
       else if (key.startsWith('s')) labels.push({ key, text: info.short, size: 14, sub: payoutLabel(info.payout) });
       else if (key.startsWith('d')) labels.push({ key, text: info.short.replace('D', '') + (key === 'd1' ? 're' : 'e') + ' 12', size: 18, sub: payoutLabel(info.payout) });
@@ -310,7 +312,7 @@ export class RouletteScene extends Scene {
       const win = BETS[chip.betKey]?.numbers.includes(n);
       if (win) {
         anyWin = true;
-        if (chip.betKey.startsWith('n')) plein = true;
+        if (isNum(chip.betKey)) plein = true;
         this.fx.burst(chip.x, chip.y, { count: 25, speed: [150, 450], life: [0.8, 1.4] });
         gsap.to(chip.scale, { x: 1.4, y: 1.4, duration: 0.3, yoyo: true, repeat: 5 });
       }

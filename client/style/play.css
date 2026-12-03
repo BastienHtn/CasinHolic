@@ -36,7 +36,8 @@ main { flex: 1; width: 100%; padding: 14px 14px calc(28px + env(safe-area-inset-
 .big-emoji { font-size: 90px; line-height: 1.1; }
 .title { font-family: var(--title); font-size: 30px; color: var(--gold); text-shadow: 0 3px 0 #5c3d08; }
 .muted { color: var(--muted); }
-.card { background: linear-gradient(180deg, rgba(28,10,14,.85), rgba(12,5,8,.85)); border-radius: 16px; padding: 14px; margin: 12px 0; border: 1px solid rgba(232,197,106,.5); }
+/* encart en cuir léger : grain (texture répétée, calculée une fois) + surpiqûre dorée */
+.card { background: url('./leather.svg'), linear-gradient(180deg, rgba(28,10,14,.85), rgba(12,5,8,.85)); outline: 1px dashed rgba(232,197,106,.28); outline-offset: -6px; border-radius: 16px; padding: 14px; margin: 12px 0; border: 1px solid rgba(232,197,106,.5); }
 
 .btn { display: block; width: 100%; padding: 16px; border-radius: 16px; font-weight: 800; font-size: 19px; background: rgba(255,255,255,.12); margin-top: 10px; }
 .btn:active { transform: scale(.97); }

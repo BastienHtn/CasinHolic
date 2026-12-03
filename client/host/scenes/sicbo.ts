@@ -275,17 +275,15 @@ export class SicBoScene extends Scene {
     const g = s.game;
     const showWin = this.revealed && g.dice;
     const bettors: Record<string, string[]> = {};
-    const totals: Record<string, number> = {};
     const byPlayer: Record<string, { key: string; amount: number }[]> = {};
     for (const b of g.bets) {
       const p = this.ctx.player(b.pid);
-      (bettors[b.key] ??= []).push(`<span class="sb-chip" title="${esc(p?.name ?? '')}">${avatarHtml(p?.avatar, p?.color, 24)}<sub>${b.amount}</sub></span>`);
-      totals[b.key] = (totals[b.key] ?? 0) + b.amount;
+      (bettors[b.key] ??= []).push(`<span class="sb-chip" title="${esc(p?.name ?? '')}">${avatarHtml(p?.avatar, p?.color, 24)}</span>`);
       (byPlayer[b.pid] ??= []).push({ key: b.key, amount: b.amount });
     }
     const cell = (key: string, label: string, cls = '') => {
       const won = showWin && sicboPay(key, g.dice) !== 0;
-      return `<div class="sb-cell ${cls} ${won ? 'win' : showWin ? 'dim' : ''}"><div class="lb">${label}</div><div class="bt">${(bettors[key] ?? []).join('')}</div>${totals[key] ? `<span class="sb-tot">${totals[key]}</span>` : ''}</div>`;
+      return `<div class="sb-cell ${cls} ${won ? 'win' : showWin ? 'dim' : ''}"><div class="lb">${label}</div><div class="bt">${(bettors[key] ?? []).join('')}</div></div>`;
     };
     const board = `<div class="sb-board">
       <div class="sb-row r3">${cell('petit', 'PETIT', 'big')}${cell('triple', diceHtml([6, 6, 6], 36, 5), 'big red')}${cell('grand', 'GRAND', 'big')}</div>
@@ -331,7 +329,7 @@ export class SicBoScene extends Scene {
       .map((id) => {
         const p = this.ctx.player(id);
         const locked = g.locked.includes(id);
-        const bets = byPlayer[id].map((b) => `<span class="sb-bet"><b>${b.amount}</b>${esc(SICBO_BETS[b.key]?.short ?? b.key)}</span>`).join('');
+        const bets = byPlayer[id].map((b) => `<span class="sb-bet">${esc(SICBO_BETS[b.key]?.short ?? b.key)}</span>`).join('');
         return `<div class="sb-who" style="--c:${p?.color}">${avatarHtml(p?.avatar, p?.color, 30)}<span class="nm">${esc(p?.name ?? '')}${locked ? ' ✓' : ''}</span>${bets}</div>`;
       })
       .join('');

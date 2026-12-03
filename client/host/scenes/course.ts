@@ -168,6 +168,9 @@ export class CourseScene extends Scene {
     this.raceStart = 0;
     this.laneGlow.clear();
     this.center.text = '';
+    // le « PARTEZ ! » s'efface en fondu : on rend le texte visible pour le compte à rebours suivant
+    gsap.killTweensOf(this.center);
+    this.center.alpha = 1;
     this.progress = HORSES.map(() => 0);
     this.horses.forEach((h, i) => h.position.set(START_X, laneY(i)));
   }

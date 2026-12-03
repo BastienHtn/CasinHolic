@@ -184,15 +184,16 @@ export const RULES: Record<GameId, RuleStep[]> = {
       icon: '💰',
       title: 'Remplis ta cagnotte',
       short: odds('Ce que ton tirage met dans ta cagnotte :', [
-        ['3 symboles identiques', '+1 à +5 🍺'],
         ['2 symboles identiques', '+1 🍺'],
+        ['3 symboles identiques', '+2 à +6 🍺'],
         ['777', 'tu voles la moitié de la cagnotte du 1er'],
-        ['🍺🍺 (2 ou 3 bières)', 'tu bois 1 🍺'],
+        ['🍺🍺', 'tu bois 1 🍺'],
+        ['🍺🍺🍺', 'tu bois 2 🍺'],
         ['💀💀💀', 'CUL SEC'],
       ]),
       visual: `<div class="rv rv-pay">
-        <div class="rv-reels">🍒🍒🍒</div><b class="g">+1 🍺</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3 🍺</b>
-        <div class="rv-reels">💎💎💎</div><b class="g">+5 🍺</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
+        <div class="rv-reels">🍒🍒🍒</div><b class="g">+2 🍺</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+4 🍺</b>
+        <div class="rv-reels">💎💎💎</div><b class="g">+6 🍺</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
         <div class="rv-reels">🍺🍺 ✗</div><b class="r">bois 1 🍺</b><div class="rv-reels">💀💀💀</div><b class="r">CUL SEC</b></div>`,
     },
     {
@@ -366,9 +367,9 @@ export const RULES: Record<GameId, RuleStep[]> = {
     },
     {
       icon: '👆',
-      title: 'Glisse les billets',
-      short: 'Sur ton écran, glisse les liasses du bas vers le comptoir en haut jusqu’à la somme exacte. Trop ? Touche un billet posé pour le reprendre.',
-      visual: `<div class="rv">${phone(`<div class="rv-cap" style="font-size:12px">comptoir</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:center">${billHtml(20, 44)}${billHtml(10, 44)}${billHtml(5, 44)}${billHtml(2, 44)}</div><div class="rv-cap" style="font-size:20px;color:var(--gold)">37 €</div><div style="display:flex;gap:4px">${bundleHtml(50, 40)}${bundleHtml(10, 40)}${bundleHtml(1, 40)}</div>`)}${arrow('glisse vers le haut')}${col(big('💵'))}</div>`,
+      title: 'GLISSE les billets, ne tape pas',
+      short: 'Pose le doigt sur une liasse en bas et FAIS-LA GLISSER jusqu’au comptoir en haut : un simple appui ne fait rien. Continue jusqu’à la somme exacte. Trop ? Touche un billet posé pour le reprendre.',
+      visual: `<div class="rv">${phone(`<div class="rv-cap" style="font-size:12px">comptoir</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:center">${billHtml(20, 44)}${billHtml(10, 44)}${billHtml(5, 44)}${billHtml(2, 44)}</div><div class="rv-cap" style="font-size:20px;color:var(--gold)">37 €</div><div style="display:flex;gap:4px">${bundleHtml(50, 40)}${bundleHtml(10, 40)}${bundleHtml(1, 40)}</div>`)}${arrow('glisse vers le haut')}${col(big('💵'), lose('un appui<br>ne fait rien'))}</div>`,
     },
     {
       icon: '⚡',
@@ -386,9 +387,9 @@ export const RULES: Record<GameId, RuleStep[]> = {
     },
     {
       icon: '🍾',
-      title: 'Verse dans l’ordre',
-      short: 'Sur ton écran, glisse les bouteilles vers le verre, de la couche du bas à celle du haut. Elles changent de place à chaque cocktail. Une erreur : verre à refaire.',
-      visual: `<div class="rv">${phone(`${glassHtml(['jus', 'rhum'], 3, 46, ['jus', 'rhum', 'curacao'])}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">${BOTTLES.map((b) => `<span style="width:30px;height:30px;border-radius:8px;background:${b.color};border:2px solid #fff3"></span>`).join('')}</div>`)}${arrow('bon ordre')}${col(lose('mauvaise couche :<br>verre à refaire'))}</div>`,
+      title: 'GLISSE les bouteilles dans l’ordre',
+      short: 'Pose le doigt sur une bouteille et FAIS-LA GLISSER jusqu’au verre : un simple appui ne fait rien. Verse de la couche du bas à celle du haut. Elles changent de place à chaque cocktail. Une erreur : verre à refaire.',
+      visual: `<div class="rv">${phone(`${glassHtml(['jus', 'rhum'], 3, 46, ['jus', 'rhum', 'curacao'])}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">${BOTTLES.map((b) => `<span style="width:30px;height:30px;border-radius:8px;background:${b.color};border:2px solid #fff3"></span>`).join('')}</div>`)}${arrow('glisse vers le verre')}${col(lose('mauvaise couche :<br>verre à refaire'))}</div>`,
     },
     {
       icon: '⚡',
@@ -404,15 +405,15 @@ const SOFT_STEPS: Partial<Record<GameId, Record<number, Partial<RuleStep>>>> = {
   slots: {
     1: {
       short: odds('Ce que donne ton tirage :', [
-        ['3 symboles identiques', '+1 à +5 en cagnotte'],
         ['2 symboles identiques', '+1 en cagnotte'],
+        ['3 symboles identiques', '+2 à +6 en cagnotte'],
         ['777', 'tu voles la moitié de la cagnotte du 1er'],
         ['Chaque 🍺', '−1'],
         ['💀💀💀', '−½ cagnotte'],
       ]),
       visual: `<div class="rv rv-pay">
-        <div class="rv-reels">🍒🍒🍒</div><b class="g">+1</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3</b>
-        <div class="rv-reels">💎💎💎</div><b class="g">+5</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
+        <div class="rv-reels">🍒🍒🍒</div><b class="g">+2</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+4</b>
+        <div class="rv-reels">💎💎💎</div><b class="g">+6</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
         <div class="rv-reels">🍺 ✗ ✗</div><b class="r">−1</b><div class="rv-reels">💀💀💀</div><b class="r">−½</b></div>`,
     },
     2: { visual: `<div class="rv">${phone('<div class="rv-vote"><span class="up">👍</span><span class="down">👎</span></div>')}${arrow()}${col(win('3 bons d’affilée :<br>+1 jeton'), lose('raté :<br>−1 jeton'))}</div>` },

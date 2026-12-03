@@ -280,17 +280,20 @@ export class Slots3DScene extends SlotsScene {
       c.textAlign = 'center';
       c.fillText('TABLE DES GAINS', 512, 40);
       const rows: [string, string, string][] = [
-        ['🍒🍒🍒', '+1', '#3fd68c'], ['🍋🍋🍋', '+2', '#3fd68c'], ['🔔🔔🔔', '+3', '#3fd68c'], ['💎💎💎', '+5', '#3fd68c'],
-        ['7 7 7', 'JACKPOT', '#ffd23a'], isSoft() ? ['🍺', '−1', '#ff7a85'] : ['🍺🍺', 'bois 1', '#ff7a85'], ['💀💀💀', isSoft() ? '−½' : 'CUL SEC', '#ff7a85'], ['paire', '+1', '#3fd68c'],
+        // du plus fréquent au plus rare : chaque palier rapporte plus que le précédent
+        ['paire', '+1', '#3fd68c'], ['🍒🍒🍒', '+2', '#3fd68c'], ['🍋🍋🍋', '+3', '#3fd68c'], ['🔔🔔🔔', '+4', '#3fd68c'], ['💎💎💎', '+6', '#3fd68c'],
+        ['7 7 7', 'JACKPOT', '#ffd23a'],
+        ...((isSoft() ? [['🍺', '−1 / 🍺', '#ff7a85']] : [['🍺🍺', 'bois 1', '#ff7a85'], ['🍺🍺🍺', 'bois 2', '#ff7a85']]) as [string, string, string][]),
+        ['💀💀💀', isSoft() ? '−½' : 'CUL SEC', '#ff7a85'],
       ];
       rows.forEach(([sym, val, col], i) => {
-        const x = i < 4 ? 70 : 560;
-        const y = 92 + (i % 4) * 52;
+        const x = i < 5 ? 70 : 560;
+        const y = 82 + (i % 5) * 42;
         c.textAlign = 'left';
-        c.font = sym.startsWith('7') || sym === 'paire' ? 'bold 36px Righteous, sans-serif' : '36px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        c.font = sym.startsWith('7') || sym === 'paire' ? 'bold 31px Righteous, sans-serif' : '31px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
         c.fillStyle = sym.startsWith('7') ? '#ff2a3a' : '#f3e9c6';
         c.fillText(sym, x, y);
-        c.font = '34px Righteous, sans-serif';
+        c.font = '30px Righteous, sans-serif';
         c.fillStyle = col;
         c.textAlign = 'right';
         c.fillText(val, x + 390, y);

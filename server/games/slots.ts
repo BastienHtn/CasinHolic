@@ -1,4 +1,4 @@
-import { SYMBOLS, SYMBOL_IDS, TRIPLE_GAIN, type SymbolId } from '../../shared/game-data.ts';
+import { JACKPOT_GAIN, PAIR_GAIN, SYMBOLS, SYMBOL_IDS, TRIPLE_GAIN, type SymbolId } from '../../shared/game-data.ts';
 import { randInt, shuffle, weighted } from '../util.ts';
 import type { Game, Player, Room } from './game.ts';
 
@@ -21,6 +21,8 @@ export class SlotsGame implements Game {
   cagnotte: Record<string, number> = {};
   startChips: Record<string, number> = {};
   votes = new Map<string, 'win' | 'lose'>();
+  /** Pronos sans enjeu (série de 3 plus atteignable) : affichés, mais ne comptent pas. */
+  freeVotes = new Set<string>();
   last: SpinResult | null = null;
   spinMs = 0;
   spinStartedAt = 0;
@@ -60,6 +62,7 @@ export class SlotsGame implements Game {
     if (!p) return this.nextTurn();
     this.phase = 'turn';
     this.votes.clear();
+    this.freeVotes.clear();
     this.voteResults = {};
     this.streakBonus = [];
     this.last = null;
@@ -81,6 +84,10 @@ export class SlotsGame implements Game {
   canPredict(id: string) {
     return id !== this.activeId && this.canReach(id);
   }
+  /** Tout le monde (sauf le tireur) peut parier ; sans série atteignable, le pari est « pour le fun », sans enjeu. */
+  canVote(id: string) {
+    return id !== this.activeId && this.room.active.some((x) => x.id === id);
+  }
   /** Série de 3 encore atteignable (sans tenir compte de qui tire maintenant). Ne fait que décroître. */
   private canReach(id: string) {
     let left = 0;
@@ -100,11 +107,13 @@ export class SlotsGame implements Game {
   }
 
   action(p: Player, type: string, data: any) {
-    if (type === 'slots:vote' && this.phase === 'turn' && this.canPredict(p.id) && (data.vote === 'win' || data.vote === 'lose')) {
+    if (type === 'slots:vote' && this.phase === 'turn' && this.canVote(p.id) && (data.vote === 'win' || data.vote === 'lose')) {
       const first = !this.votes.has(p.id);
+      const staked = this.canPredict(p.id);
       this.votes.set(p.id, data.vote);
+      if (!staked) this.freeVotes.add(p.id);
       // tout le monde a parié : le levier se débloque, le joueur a 15 s pour tirer
-      if (first && this.allVoted()) {
+      if (first && staked && this.allVoted()) {
         const act = this.room.player(this.activeId);
         this.room.fx(act, 'buzz', { pattern: [60, 40, 60] });
         this.room.after(act?.connected ? 20000 : 1500, () => this.pull(), true);
@@ -117,7 +126,23 @@ export class SlotsGame implements Game {
     }
   }
 
+  /**
+   * Gains et pénalités après intensité, en gardant l'ordre de rareté : l'arrondi (ex. Apéro ×0,5) ne doit jamais
+   * mettre une paire au niveau d'un triple, ni 3 🍺 au niveau de 2 🍺. Chaque palier vaut au moins 1 de plus que le précédent.
+   */
+  private payTable() {
+    const gain: Record<string, number> = {};
+    let prev = 0;
+    for (const [k, n] of [['pair', PAIR_GAIN], ...Object.entries(TRIPLE_GAIN), ['jackpot', JACKPOT_GAIN]] as [string, number][])
+      prev = gain[k] = Math.max(prev + 1, this.room.scale(n, true));
+    // 🍺 : soft = 1 jeton par bière ; alcool = 2 🍺 → 1 gorgée, 3 🍺 → 2 gorgées
+    const beer2 = this.room.soft ? 2 : this.room.scale(1);
+    const beer3 = this.room.soft ? 3 : Math.max(beer2 + 1, this.room.scale(2));
+    return { gain, beer2, beer3 };
+  }
+
   private roll(p: Player): SpinResult {
+    const pay = this.payTable();
     const reels = [0, 1, 2].map(() => weighted(SYMBOL_IDS, (s) => SYMBOLS[s].weight));
     const [a, b, c] = reels;
     const beers = reels.filter((s) => s === 'beer').length;
@@ -134,7 +159,7 @@ export class SlotsGame implements Game {
           p.stats.stolen += steal;
           r.label = `JACKPOT ! ${p.name} vole ${steal} ${this.room.soft ? 'jetons' : 'gorgées'} à ${this.room.player(leader)?.name}${this.room.soft ? ', 1er du classement' : ''}`;
         } else {
-          r.gain = this.room.scale(6, true);
+          r.gain = pay.gain.jackpot;
           r.label = `JACKPOT ! +${r.gain} dans la cagnotte`;
         }
       } else if (a === 'skull') {
@@ -152,23 +177,23 @@ export class SlotsGame implements Game {
         }
       } else if (a === 'beer') {
         r.kind = 'beer';
-        r.drink = this.room.soft ? 2 : this.room.scale(1);
+        r.drink = pay.beer3;
         r.label = `TOURNÉE PERSO ! ${p.name} boit ${r.drink}`;
       } else {
         r.kind = 'triple';
-        r.gain = this.room.scale(TRIPLE_GAIN[a]!, true);
+        r.gain = pay.gain[a];
         r.label = `TRIPLE ${SYMBOLS[a].glyph} ! +${r.gain} dans la cagnotte`;
       }
     } else {
       const pair = (a === b && a) || (b === c && b) || (a === c && a);
       if (pair && pair !== 'beer' && pair !== 'skull') {
         r.kind = 'pair';
-        r.gain = this.room.scale(1, true);
+        r.gain = pay.gain.pair;
         r.label = `Paire de ${SYMBOLS[pair].glyph} : +${r.gain}`;
       }
       // mode alcool : 2 🍺 = 1 gorgée (une seule 🍺 ne coûte rien) ; soft : 1 jeton par 🍺
       if (this.room.soft ? beers : beers >= 2) {
-        r.drink = this.room.soft ? beers : this.room.scale(1);
+        r.drink = this.room.soft ? beers : pay.beer2;
         r.label = (r.kind === 'pair' ? r.label + ' — mais ' : '') + `${beers}× 🍺 : ${p.name} ${this.room.soft ? `perd ${r.drink} jeton${r.drink > 1 ? 's' : ''}` : `boit ${r.drink}`}`;
         if (r.kind === 'nothing') r.kind = 'beer';
       }
@@ -203,6 +228,11 @@ export class SlotsGame implements Game {
       const ok = (v === 'win') === won;
       this.voteResults[vid] = ok;
       const voter = this.room.player(vid);
+      if (this.freeVotes.has(vid)) {
+        // pari sans enjeu : juste pour l'honneur, ni pénalité ni série
+        this.room.fx(voter, ok ? 'win' : 'lose');
+        continue;
+      }
       // mauvais pronostic : 1 jeton en soft, rien à boire en mode alcool
       if (!ok && voter && this.room.soft) this.drink(voter, this.room.scale(1));
       // 3 bons pronostics d'affilée : 1 gorgée à distribuer (dans la cagnotte)
@@ -285,7 +315,7 @@ export class SlotsGame implements Game {
       phase: this.phase, order: this.order, turn: this.turn, totalTurns: this.totalTurns, rounds: this.rounds,
       round: Math.floor(this.turn / Math.max(1, this.order.length)) + 1,
       active: this.activeId, cagnotte: this.cagnotte,
-      votes: Object.fromEntries(this.votes), voteResults: this.voteResults,
+      votes: Object.fromEntries(this.votes), voteResults: this.voteResults, freeVotes: [...this.freeVotes],
       waitingVotes: this.phase === 'turn' ? this.waitingVotes() : [],
       voters: this.phase === 'turn' ? this.voters() : [],
       // plus personne ne pourra parier jusqu'à la fin (les pronos ne peuvent que se fermer)
@@ -304,7 +334,7 @@ export class SlotsGame implements Game {
       phase: v.phase, active: v.active, isActive: p.id === v.active, round: v.round, rounds: this.rounds,
       turn: v.turn, totalTurns: v.totalTurns, myCagnotte: this.cagnotte[p.id] ?? 0,
       myVote: this.votes.get(p.id) ?? null, voteOk: this.voteResults[p.id] ?? null,
-      myStreak: this.streak[p.id] ?? 0, streakBonus: v.streakBonus.includes(p.id), canVote: this.phase === 'turn' && this.canPredict(p.id),
+      myStreak: this.streak[p.id] ?? 0, streakBonus: v.streakBonus.includes(p.id), canVote: this.phase === 'turn' && this.canVote(p.id), voteStake: this.canPredict(p.id), voteFree: this.freeVotes.has(p.id),
       waitingVotes: v.waitingVotes.length, canPull: v.waitingVotes.length === 0,
       result: v.result, doubleOffered: v.doubleOffered,
       coin: this.phase === 'doubleResult' ? this.coin : null,

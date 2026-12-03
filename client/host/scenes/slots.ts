@@ -320,7 +320,7 @@ export class SlotsScene extends Scene {
         .map(([id]) => {
           const p = this.ctx.player(id);
           const ok = g.voteResults[id];
-          const st = g.streak?.[id] ?? 0;
+          const st = (g.freeVotes ?? []).includes(id) ? 0 : g.streak?.[id] ?? 0;
           return p ? `<span title="${p.name}" style="${ok === false ? 'opacity:.35' : ''}">${avatarHtml(p.avatar, p.color, 30)}${ok === true ? '✅' : ''}${st ? `<small style="color:#ffcf4d">🔮${st}</small>` : ''}</span>` : '';
         })
         .join('');
@@ -337,7 +337,7 @@ export class SlotsScene extends Scene {
     if (g.phase === 'turn') {
       const wait = (g.waitingVotes ?? []).map((id: string) => this.ctx.player(id)?.name).filter(Boolean);
       status = wait.length ? `🔒 On attend les paris de ${esc(wait.join(', '))}` : 'Tire le levier sur ton téléphone !';
-      if (g.betsClosed) status += '<div style="font-size:15px;color:#ff9aa8;margin-top:4px">Paris fermés jusqu’à la fin</div>';
+      if (g.betsClosed) status += '<div style="font-size:15px;color:#ff9aa8;margin-top:4px">Paris sans enjeu jusqu’à la fin</div>';
     }
     if (g.phase === 'spin') status = 'Ça tourne…';
     if (g.phase === 'result' && g.doubleOffered) status = 'Encaisser ou QUITTE OU DOUBLE ?';
@@ -360,11 +360,8 @@ export class SlotsScene extends Scene {
       </div>
       <div class="hud-box" style="left:30px;top:420px;width:400px">
         ${
-          g.betsClosed && !Object.keys(g.votes ?? {}).length
-            ? '<div style="font-family:var(--title);font-size:30px;color:#ff9aa8;text-align:center;margin:6px 0">🔒 PARIS FERMÉS</div><div class="hud-sub" style="text-align:center;margin-bottom:8px">Plus personne ne peut faire une série de 3 bons pronos d’ici la fin : on ne parie plus, le levier est libre.</div>'
-            : g.phase === 'turn' && !(g.voters ?? []).length
-            ? '<div class="hud-sub" style="margin-bottom:8px">Pas de pari sur ce tirage : personne ne peut encore faire une série de 3.</div>'
-            : `<div class="hud-sub" style="margin-bottom:8px">Les autres parient sur le tirage :</div>
+          `<div class="hud-sub" style="margin-bottom:8px">Les autres parient sur le tirage :</div>
+        ${g.betsClosed || (g.phase === 'turn' && !(g.voters ?? []).length) ? '<div class="no-stake">🎈 SANS ENJEU<small>Plus de série de 3 possible : on parie pour l’honneur, le levier n’attend personne.</small></div>' : ''}
         <div style="display:flex;gap:12px">
           <div style="flex:1"><b style="color:#2ee88a">👍 Gagné</b><div class="vote-col">${voters('win')}</div></div>
           <div style="flex:1"><b style="color:#ff7a85">👎 Perdu</b><div class="vote-col">${voters('lose')}</div></div>
@@ -378,12 +375,12 @@ export class SlotsScene extends Scene {
       </div>
       <div class="hud-box pt" style="left:1215px;top:${120 + g.order.length * 36}px;width:360px">
         <div class="pt-sec win"><div class="pt-h">✅ GAINS · dans la cagnotte</div>
-          <div class="pt-row"><span>🍒🍒🍒</span><b>+1${u}</b></div><div class="pt-row"><span>🍋🍋🍋</span><b>+2${u}</b></div>
-          <div class="pt-row"><span>🔔🔔🔔</span><b>+3${u}</b></div><div class="pt-row"><span>💎💎💎</span><b>+5${u}</b></div>
-          <div class="pt-row"><span>2 identiques</span><b>+1${u}</b></div></div>
+          <div class="pt-row"><span>2 identiques</span><b>+1${u}</b></div>
+          <div class="pt-row"><span>🍒🍒🍒</span><b>+2${u}</b></div><div class="pt-row"><span>🍋🍋🍋</span><b>+3${u}</b></div>
+          <div class="pt-row"><span>🔔🔔🔔</span><b>+4${u}</b></div><div class="pt-row"><span>💎💎💎</span><b>+6${u}</b></div></div>
         <div class="pt-sec jack"><div class="pt-h">⭐ JACKPOT</div><div class="pt-row"><span class="seven">777</span><b>vole la moitié de la cagnotte du 1er</b></div></div>
         <div class="pt-sec lose"><div class="pt-h">❌ PERTES</div>
-          ${isSoft() ? '<div class="pt-row"><span>🍺</span><b>−1 par 🍺, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>−½ cagnotte</b></div>' : '<div class="pt-row"><span>🍺🍺</span><b>bois 1, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>CUL SEC 🥃</b></div>'}</div>
+          ${isSoft() ? '<div class="pt-row"><span>🍺</span><b>−1 par 🍺, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>−½ cagnotte</b></div>' : '<div class="pt-row"><span>🍺🍺</span><b>bois 1, tout de suite</b></div><div class="pt-row"><span>🍺🍺🍺</span><b>bois 2, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>CUL SEC 🥃</b></div>'}</div>
       </div>
       <div style="position:absolute;left:500px;top:690px;width:600px;text-align:center;font-family:var(--title);font-size:${result.length > 40 ? 24 : 32}px;color:#ffcf4d;padding:0 16px">${verdict}${esc(result)}</div>`;
   }
