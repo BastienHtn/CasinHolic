@@ -74,14 +74,14 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '👍',
       title: 'Les autres parient',
-      short: 'Pendant le tour d’un joueur, les autres votent 👍 gagné / 👎 perdu : le levier reste bloqué tant que tout le monde n’a pas voté. Pour l’honneur : rien à boire si tu te trompes. 🔮 3 bons pronos d’affilée = 1 gorgée à distribuer.',
+      short: 'Pendant le tour d’un joueur, les autres votent 👍 gagné / 👎 perdu. 🔮 3 bons pronos d’affilée = 1 gorgée à distribuer ; te tromper ne coûte rien. On ne vote que tant qu’une série de 3 reste possible : le levier n’attend que ces joueurs-là.',
       visual: `<div class="rv">${phone('<div class="rv-vote"><span class="up">👍</span><span class="down">👎</span></div>')}${arrow()}${col(win('3 bons d’affilée :<br>+1 à distribuer'), lose('Mauvais pari :<br>rien à boire'))}</div>`,
     },
     {
       icon: '🎲',
       title: 'Quitte ou double, puis distribution',
-      short: 'Après un gain, tu peux tenter quitte ou double (pile ×2, face 💀 = perdu). À la fin, chacun distribue sa cagnotte EN SECRET.',
-      visual: `<div class="rv">${col(`<div class="rv-coin">×2</div>`, '<div class="rv-cap">pile : cagnotte ×2</div>')}${col(`<div class="rv-coin dark">💀</div>`, '<div class="rv-cap">face : tout est perdu</div>')}${arrow('à la fin')}${col(big('🤫'), '<div class="rv-cap">distribution secrète<br>de ta cagnotte</div>')}</div>`,
+      short: 'Après un gain, tu peux tenter quitte ou double : pile = gain doublé, face 💀 = tu perds ce gain et tu le bois. À la fin, chacun distribue sa cagnotte EN SECRET.',
+      visual: `<div class="rv">${col(`<div class="rv-coin">×2</div>`, '<div class="rv-cap">pile : cagnotte ×2</div>')}${col(`<div class="rv-coin dark">💀</div>`, '<div class="rv-cap">face : gain perdu… et bu</div>')}${arrow('à la fin')}${col(big('🤫'), '<div class="rv-cap">distribution secrète<br>de ta cagnotte</div>')}</div>`,
     },
   ],
   bouchon: [
@@ -100,7 +100,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💥',
       title: 'Lâche avant que ça saute !',
-      short: 'Tu lâches à temps : tu DISTRIBUES mise × multiplicateur. Le bouchon saute avant : tu bois 1 gorgée (peu importe la mise).',
+      short: 'Tu lâches à temps : tu DISTRIBUES mise × multiplicateur. Le bouchon saute avant : tu bois 1 gorgée (peu importe la mise). Pas de pouce posé au départ : 1 gorgée aussi.',
       visual: `<div class="rv">${col('<div class="rv-mult small">Lâché à ×2.5</div>', win('mise 2 × 2.5 :<br>tu DONNES 5 🍺'))}${col(big('💥'), '<div class="rv-cap">POP !</div>')}${col('<div class="rv-mult small">Encore appuyé…</div>', lose('trop tard :<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
     },
     {
@@ -136,28 +136,28 @@ export const RULES: Record<GameId, RuleStep[]> = {
   ],
   blackjack: [
     {
-      icon: '💰',
-      title: 'Mise 1 à 3 gorgées',
-      short: `Choisis ta mise (1 à ${LIMITS.blackjackBet} gorgées) et valide. Tout le monde reçoit 2 cartes, la banque en garde une cachée.`,
-      visual: `<div class="rv">${phone(`<div class="rv-amounts">${chip(1, '#555')}${chip(2)}${chip(3, '#555')}</div><div class="rv-btn">Valider ✔</div>`)}${arrow()}${col(`<div class="rv-hand">${card('K', '♠')}${card('7', '♥')}</div>`, '<div class="rv-cap">toi : 17</div>')}${col(`<div class="rv-hand">${card('9', '♣')}${card('?', '')}</div>`, '<div class="rv-cap">la banque</div>')}</div>`,
+      icon: '🃏',
+      title: 'Pas de mise : 2 cartes chacun',
+      short: 'Ici on ne mise rien. Tout le monde reçoit 2 cartes, la banque en garde une cachée. Le but : t’approcher de 21 sans dépasser.',
+      visual: `<div class="rv">${col(`<div class="rv-hand">${card('K', '♠')}${card('7', '♥')}</div>`, '<div class="rv-cap">toi : 17</div>')}${col(`<div class="rv-hand">${card('9', '♣')}${card('?', '')}</div>`, '<div class="rv-cap">la banque</div>')}</div>`,
     },
     {
-      icon: '🃏',
+      icon: '👆',
       title: 'Carte ou Stop ?',
-      short: 'Chacun son tour sur ton tél : CARTE pour piocher, STOP pour garder ta main. Au-dessus de 21, tu sautes : tu bois 1 gorgée (peu importe la mise).',
-      visual: `<div class="rv">${phone('<div class="rv-bjbtns"><span class="hit">CARTE</span><span class="stand">STOP</span></div>')}${arrow()}${col(`<div class="rv-hand">${card('10', '♠')}${card('6', '♥')}${card('4', '♦')}</div>`, win('20 : bien joué'))}${col(`<div class="rv-hand">${card('K', '♣')}${card('5', '♦')}${card('9', '♠')}</div>`, lose('24 : sauté,<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
+      short: 'Chacun son tour sur ton tél : CARTE pour piocher, STOP pour garder ta main. Au-dessus de 21, tu sautes : perdu.',
+      visual: `<div class="rv">${phone('<div class="rv-bjbtns"><span class="hit">CARTE</span><span class="stand">STOP</span></div>')}${arrow()}${col(`<div class="rv-hand">${card('10', '♠')}${card('6', '♥')}${card('4', '♦')}</div>`, win('20 : bien joué'))}${col(`<div class="rv-hand">${card('K', '♣')}${card('5', '♦')}${card('9', '♠')}</div>`, lose('24 : sauté,<br>perdu'))}</div>`,
     },
     {
       icon: '🏦',
-      title: 'La banque joue en dernier',
-      short: 'Elle retourne sa carte et tire jusqu’à 17. Plus proche de 21 qu’elle (ou si elle saute) : tu DISTRIBUES ta mise. Égalité : rien. Battu par la banque : mise perdue, rien à boire.',
-      visual: `<div class="rv">${col(`<div class="rv-hand">${card('9', '♣')}${card('8', '♥')}</div>`, '<div class="rv-cap">banque : 17</div>')}${arrow()}${col('<div class="rv-cap">toi 19</div>', win('tu DONNES<br>ta mise'))}${col('<div class="rv-cap">toi 17</div>', '<div class="rv-tag">égalité :<br>rien</div>')}${col('<div class="rv-cap">toi 15</div>', lose('mise perdue, rien à boire'))}</div>`,
+      title: 'Bats la banque',
+      short: 'La banque retourne sa carte et tire jusqu’à 17. Plus proche de 21 qu’elle (ou si elle saute) : tu DISTRIBUES 1 gorgée. Égalité ou perdu : rien.',
+      visual: `<div class="rv">${col(`<div class="rv-hand">${card('9', '♣')}${card('8', '♥')}</div>`, '<div class="rv-cap">banque : 17</div>')}${arrow()}${col('<div class="rv-cap">toi 19</div>', win('tu DONNES 1 🍺'))}${col('<div class="rv-cap">toi 17</div>', '<div class="rv-tag">égalité :<br>rien</div>')}${col('<div class="rv-cap">toi 15</div>', lose('perdu :<br>rien'))}</div>`,
     },
     {
       icon: '⭐',
-      title: 'Black Jack = mise ×2',
-      short: 'As + 10 ou figure dès les 2 premières cartes : BLACK JACK, tu distribues ta mise ×2. Bonus : avec 2 cartes tu peux DOUBLER ta mise et recevoir une seule carte.',
-      visual: `<div class="rv">${col(`<div class="rv-hand">${card('A', '♠')}${card('K', '♥')}</div>`, win('BLACK JACK :<br>tu DONNES mise ×2'))}${col(`<div class="rv-hand">${card('6', '♦')}${card('5', '♣')}</div>`, '<div class="rv-tag">11 : DOUBLER ?<br>mise ×2, 1 carte</div>')}</div>`,
+      title: 'Black Jack = 3 gorgées',
+      short: 'As + 10 ou figure dès les 2 premières cartes : BLACK JACK, tu DISTRIBUES 3 gorgées (sauf si la banque en fait un aussi : égalité).',
+      visual: `<div class="rv">${col(`<div class="rv-hand">${card('A', '♠')}${card('K', '♥')}</div>`, win('BLACK JACK :<br>tu DONNES 3 🍺'))}</div>`,
     },
   ],
   sicbo: [
@@ -177,7 +177,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '📈',
       title: 'Plus c’est rare, plus ça paie',
-      short: 'Petit (4-10), Grand (11-17), Pair, Impair : ×1 (perdu sur un triple) · Chiffre : ×1 par dé · Double : ×4 · Total exact : ×2 à ×5 · 4, 17 ou un TRIPLE : CUL SEC 🥃',
+      short: 'Petit (4-10), Grand (11-17), Pair, Impair : ×1 (perdu sur un triple) · Chiffre : ×1 par dé · Double : ×4 · Total exact : ×2 à ×5 · 4, 17 ou un TRIPLE : CUL SEC 🥃 (pas divisé)',
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1"><b>×1</b><small>Petit · Grand<br>Pair · Impair</small></div>
         <div class="rv-step" style="--h:2"><b>×1/dé</b><small>Chiffre ${dieHtml(5, 26)}<br>(jusqu’à ×3)</small></div>
@@ -186,7 +186,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     },
     {
       icon: '🎯',
-      title: 'Gagné ou bu',
+      title: 'Gagné ou rien',
       short: 'Ton pari sort : tu DISTRIBUES la MOITIÉ de ta mise × le gain (arrondie au-dessus). Sinon : mise perdue, rien à boire.',
       visual: `<div class="rv">${col(cell('GRAND', '', chip(2)), '<div class="rv-cap">2 gorgées sur Grand</div>')}${arrow()}
         ${col(diceHtml([6, 3, 5], 46, 6), win('14 : 2 × 1 = 2,<br>tu DONNES 1 🍺'))}
@@ -247,13 +247,13 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🧑',
       title: 'Un client commande un cocktail',
-      short: 'Tu es le barman. Le client montre son cocktail : des couches de couleur empilées, à servir du BAS vers le HAUT.',
+      short: 'Tu es le barman. Le client montre son cocktail sur la TÉLÉ (pas sur ton tél) : des couches de couleur empilées, à servir du BAS vers le HAUT.',
       visual: `<div class="rv">${col('<div class="rv-big">🧑</div>', '<div class="rv-cap">« Comme ça, s’il vous plaît ! »</div>')}${arrow()}${col(glassHtml(['jus', 'rhum', 'curacao'], 3, 70), '<div class="rv-cap">orange → jaune → bleu</div>')}</div>`,
     },
     {
       icon: '🍾',
       title: 'Verse les bouteilles dans l’ordre',
-      short: `Sur ton tél, touche les bouteilles : ${BOTTLES.map((b) => b.name).join(', ')}. Une mauvaise couche gâche le verre : on recommence à zéro !`,
+      short: `Sur ton tél, glisse les bouteilles vers le verre : ${BOTTLES.map((b) => b.name).join(', ')}. Elles changent de place à chaque cocktail ! Une mauvaise couche gâche le verre : on recommence à zéro.`,
       visual: `<div class="rv">${phone(`${glassHtml(['jus', 'rhum'], 3, 46, ['jus', 'rhum', 'curacao'])}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">${BOTTLES.map((b) => `<span style="width:30px;height:30px;border-radius:8px;background:${b.color};border:2px solid #fff3"></span>`).join('')}</div>`)}${arrow('bon ordre')}${col(lose('mauvaise couche :<br>verre à refaire'))}</div>`,
     },
     {

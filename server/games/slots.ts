@@ -73,16 +73,31 @@ export class SlotsGame implements Game {
     else this.room.after(40000, () => this.pull(), true);
   }
 
-  /** Joueurs qui doivent encore parier sur le tirage en cours. */
+  /**
+   * Les pronos ne servent qu'à la série de 3 bons d'affilée : un joueur ne parie que s'il peut encore
+   * la compléter (série en cours + tirages des autres restants, celui-ci compris, ≥ 3). Sinon, pas de vote
+   * pour lui et le levier ne l'attend pas (ex. partie de moins de 4 tirages : personne ne parie).
+   */
+  canPredict(id: string) {
+    if (id === this.activeId) return false;
+    let left = 0;
+    for (let t = Math.max(0, this.turn); t < this.totalTurns && (this.streak[id] ?? 0) + left < 3; t++) if (this.order[t % this.order.length] !== id) left++;
+    return (this.streak[id] ?? 0) + left >= 3;
+  }
+  /** Joueurs qui peuvent parier sur le tirage en cours. */
+  voters() {
+    return this.room.active.filter((x) => this.canPredict(x.id)).map((x) => x.id);
+  }
+  /** Joueurs qui doivent encore parier sur le tirage en cours (le levier reste bloqué pour eux seuls). */
   waitingVotes() {
-    return this.room.active.filter((x) => x.id !== this.activeId && !this.votes.has(x.id)).map((x) => x.id);
+    return this.voters().filter((id) => !this.votes.has(id));
   }
   allVoted() {
     return this.waitingVotes().length === 0;
   }
 
   action(p: Player, type: string, data: any) {
-    if (type === 'slots:vote' && this.phase === 'turn' && p.id !== this.activeId && (data.vote === 'win' || data.vote === 'lose')) {
+    if (type === 'slots:vote' && this.phase === 'turn' && this.canPredict(p.id) && (data.vote === 'win' || data.vote === 'lose')) {
       const first = !this.votes.has(p.id);
       this.votes.set(p.id, data.vote);
       // tout le monde a parié : le levier se débloque, le joueur a 15 s pour tirer
@@ -269,6 +284,7 @@ export class SlotsGame implements Game {
       active: this.activeId, cagnotte: this.cagnotte,
       votes: Object.fromEntries(this.votes), voteResults: this.voteResults,
       waitingVotes: this.phase === 'turn' ? this.waitingVotes() : [],
+      voters: this.phase === 'turn' ? this.voters() : [],
       reels: showReels ? this.last?.reels : null, tease: showReels ? this.last?.tease : false,
       spinMs: this.spinMs, spinElapsed: this.phase === 'spin' ? Date.now() - this.spinStartedAt : null,
       result: revealed && this.last ? { label: this.last.label, kind: this.last.kind, gain: this.last.gain, drink: this.last.drink, culsec: !!this.last.culsec, stolenFrom: this.last.stolenFrom } : null,
@@ -283,7 +299,7 @@ export class SlotsGame implements Game {
       phase: v.phase, active: v.active, isActive: p.id === v.active, round: v.round, rounds: this.rounds,
       turn: v.turn, totalTurns: v.totalTurns, myCagnotte: this.cagnotte[p.id] ?? 0,
       myVote: this.votes.get(p.id) ?? null, voteOk: this.voteResults[p.id] ?? null,
-      myStreak: this.streak[p.id] ?? 0, streakBonus: v.streakBonus.includes(p.id),
+      myStreak: this.streak[p.id] ?? 0, streakBonus: v.streakBonus.includes(p.id), canVote: this.phase === 'turn' && this.canPredict(p.id),
       waitingVotes: v.waitingVotes.length, canPull: v.waitingVotes.length === 0,
       result: v.result, doubleOffered: v.doubleOffered,
       coin: this.phase === 'doubleResult' ? this.coin : null,

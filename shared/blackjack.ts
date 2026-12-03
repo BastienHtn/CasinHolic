@@ -29,6 +29,6 @@ export function handValue(cards: (Card | null)[]) {
 export const isBlackjack = (cards: (Card | null)[]) => cards.length === 2 && handValue(cards).total === 21;
 
 /** Gains en gorgées (avant intensité) : gagné = mise ×1, Black Jack = mise ×2, égalité = rien. */
-export const BJ_PAY = { win: 1, blackjack: 2 };
+export const BJ_PAY = { win: 1, blackjack: 3 }; // gorgées à distribuer (pas de mise)
 /** La banque tire jusqu'à 17 (elle s'arrête sur tous les 17). */
 export const DEALER_STANDS = 17;

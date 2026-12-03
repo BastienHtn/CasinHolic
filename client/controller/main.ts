@@ -42,7 +42,6 @@ const ui = {
   risingRound: -1,
   pulled: false,
   courseRound: -1,
-  bjAmount: 1,
   sbTab: 'simples',
   sbAmount: 1,
   pachiPower: 0.5,
@@ -583,12 +582,18 @@ function slotsScreen(g: any): Screen {
       bind: () => bindLever(),
     };
   }
+  if (g.phase === 'turn' && !g.canVote)
+    return {
+      key: 'sl-novote' + g.turn,
+      html: () => `${top}<div class="center"><div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 96) : ''}</div><div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>va tirer le levier… Regarde la télé !</p></div>
+        <p class="center muted">Plus assez de tirages pour une série de 3 bons pronos : pas de pari pour toi.</p>`,
+    };
   if (g.phase === 'turn')
     return {
       key: 'sl-vote' + g.turn + g.myVote,
       html: () => `${top}<div class="center"><div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 96) : ''}</div><div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>va tirer le levier… Tu paries quoi ?</p></div>
         <div class="row2"><button class="btn ${g.myVote === 'win' ? 'green' : ''}" data-act="vote" data-v="win">👍 Gagné</button><button class="btn ${g.myVote === 'lose' ? 'pink' : ''}" data-act="vote" data-v="lose">👎 Perdu</button></div>
-        <p class="center muted">Pour l’honneur : rien à boire si tu te trompes.<br>🔮 3 bons pronos d’affilée = 1 gorgée à distribuer${g.myStreak ? ` (série : ${g.myStreak}/3)` : ''}</p>`,
+        <p class="center muted">🔮 3 bons pronos d’affilée = 1 gorgée à distribuer${g.myStreak ? ` (série : ${g.myStreak}/3)` : ''}<br>Te tromper ne coûte rien.</p>`,
     };
   if (g.phase === 'spin')
     return { key: 'sl-spin' + g.turn, html: () => `${top}<div class="center" style="margin-top:30px"><div class="wait-anim">🎰</div><div class="title">Ça tourne…</div></div>` };
@@ -761,25 +766,15 @@ function blackjackScreen(g: any): Screen {
   const dealer = `<div class="bj-row"><span class="muted">Banque</span>${handHtml(g.dealer.cards)}<b>${g.dealer.total || ''}</b></div>`;
   const me = g.hand;
   const mine = me
-    ? `<div class="bj-row me"><span>Toi${me.doubled ? ' (doublé)' : ''}</span>${handHtml(me.cards)}<b class="${me.total > 21 ? 'bust' : ''}">${me.soft && me.total < 21 ? `${me.total - 10} / ${me.total}` : me.total}</b></div>`
+    ? `<div class="bj-row me"><span>Toi</span>${handHtml(me.cards)}<b class="${me.total > 21 ? 'bust' : ''}">${me.soft && me.total < 21 ? `${me.total - 10} / ${me.total}` : me.total}</b></div>`
     : '';
-  if (g.phase === 'bet') {
-    const amt = g.bet ?? ui.bjAmount;
-    return {
-      key: 'bj-bet' + JSON.stringify([g.round, g.bet, g.locked, ui.bjAmount]),
-      html: () => `${head}<div class="center" style="margin-top:16px"><div class="big-emoji">🃏</div><div class="title">Ta mise</div>
-        <p class="muted">Gagné = tu distribues ta mise · Black Jack = ×2 · Perdu = tu la bois</p></div>
-        ${g.locked ? `<div class="verdict">✔ ${amt} gorgée${amt > 1 ? 's' : ''} misée${amt > 1 ? 's' : ''}. Regarde la télé !</div>` : `${amountPicker(amt, LIMITS.blackjackBet, 'bj-amount')}<button class="btn gold" data-act="bj:lock">Valider ma mise</button>`}`,
-    };
-  }
   if (g.phase === 'turn' && g.isActive) {
     return {
-      key: 'bj-turn' + JSON.stringify([g.round, me?.cards.length, g.canDouble]),
+      key: 'bj-turn' + JSON.stringify([g.round, me?.cards.length]),
       html: () => `${head}<div class="center title" style="margin:10px 0">À toi de jouer !</div>${dealer}${mine}
         <div class="bj-btns">
           <button class="btn bj-hit" data-act="bj:hit">CARTE !</button>
           <button class="btn bj-stand" data-act="bj:stand">STOP</button>
-          ${g.canDouble ? `<button class="btn gold" data-act="bj:double">DOUBLER (mise ${me.bet * 2}, 1 carte)</button>` : ''}
         </div>`,
       bind: () => navigator.vibrate?.([60, 40, 60]),
     };
@@ -789,9 +784,9 @@ function blackjackScreen(g: any): Screen {
   const label: Record<string, string> = {
     win: `<div class="verdict w">Gagné ! Tu distribues ${o?.give} 🍺</div>`,
     blackjack: `<div class="verdict w">⭐ BLACK JACK ! Tu distribues ${o?.give} 🍺</div>`,
-    push: '<div class="verdict">Égalité avec la banque : rien à boire</div>',
-    lose: o?.drink ? `<div class="verdict l">La banque gagne : tu bois ${o.drink} 🍺</div>` : '<div class="verdict l">La banque gagne… mais rien à boire 😮‍💨</div>',
-    bust: `<div class="verdict l">Sauté ! Tu bois ${o?.drink} 🍺</div>`,
+    push: '<div class="verdict">Égalité avec la banque : rien</div>',
+    lose: '<div class="verdict l">La banque gagne… rien pour toi</div>',
+    bust: '<div class="verdict l">Sauté ! Rien pour toi</div>',
   };
   let status = '';
   if (g.phase === 'deal') status = 'Distribution des cartes…';
@@ -1243,18 +1238,8 @@ document.addEventListener('click', (e) => {
     case 'course:lock':
       send('course:lock');
       break;
-    case 'bj-amount':
-      ui.bjAmount = Number(el.dataset.n);
-      send('bj:bet', { amount: ui.bjAmount });
-      rerender();
-      break;
-    case 'bj:lock':
-      send('bj:bet', { amount: ui.bjAmount });
-      send('bj:lock');
-      break;
     case 'bj:hit':
     case 'bj:stand':
-    case 'bj:double':
       send(a);
       navigator.vibrate?.(30);
       break;

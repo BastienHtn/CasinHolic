@@ -22,7 +22,6 @@ export const LIMITS = {
   rouletteTotal: 3, // total par tour
   bouchonBet: 2,
   courseBet: 3,
-  blackjackBet: 3,
   sicboBet: 2, // par pari
   sicboTotal: 3, // total par lancer
   daredevilBonus: 1,

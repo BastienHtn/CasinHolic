@@ -111,6 +111,25 @@ export const sfx = {
     noise(1.6, { freq: 900, q: 0.4, vol: 0.35, type: 'lowpass', slideTo: 80 });
     noise(1.2, { freq: 3500, q: 0.5, vol: 0.08, type: 'bandpass', slideTo: 400, delay: 0.05 });
   },
+  /**
+   * Roulement de tambour léger (ralenti du Black Jack) : coups de caisse claire très rapprochés,
+   * en crescendo discret jusqu'à la révélation, `dur` secondes.
+   */
+  drumRoll(dur = 2.15) {
+    const n = Math.round(dur * 24);
+    for (let i = 0; i < n; i++) {
+      const k = i / n;
+      const accent = i % 2 ? 0.8 : 1; // main droite / main gauche
+      noise(0.06, { freq: 2800 + Math.random() * 600, q: 0.9, vol: (0.04 + k * 0.09) * accent, type: 'bandpass', delay: i / 24 + Math.random() * 0.006 });
+    }
+    tone(110, dur, { type: 'sine', vol: 0.05, attack: dur * 0.8 }); // léger corps grave qui monte
+  },
+  /** Fin du roulement : coup de caisse claire + cymbale douce (la carte est révélée). */
+  drumHit() {
+    noise(0.14, { freq: 2200, q: 0.7, vol: 0.32, type: 'bandpass' });
+    tone(150, 0.18, { vol: 0.3, slideTo: 90 });
+    noise(1.3, { freq: 7000, q: 0.4, vol: 0.09, type: 'highpass', delay: 0.01 });
+  },
   /** Impact à la fin du ralenti (la carte se pose face visible). */
   slam() {
     tone(90, 0.5, { vol: 0.9, slideTo: 40 });

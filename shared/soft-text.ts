@@ -20,6 +20,8 @@ const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/Le podium distribue/g, 'Le podium rapporte'],
   [/Le meilleur distribue/g, 'Le meilleur gagne'],
   [/Pour l’honneur : rien à boire si tu te trompes\./g, 'Mauvais pari : −1 jeton.'],
+  [/Te tromper ne coûte rien\./g, 'Mauvais pari : −1 jeton.'],
+  [/te tromper ne coûte rien/g, 'un mauvais pari coûte 1 jeton'],
   [/Mauvais pari :<br>rien à boire/g, 'Mauvais pari :<br>−1 jeton'],
   [/Raté ! \+1 gorgée/g, 'Raté ! −1 jeton'],
   [/Raté… rien à boire 😮‍💨/g, 'Raté ! −1 jeton'],
@@ -58,7 +60,7 @@ const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^(\s*)🍺(\s*)$/g, '$1💰$2'],
 ];
 
-const QUICK = /rien à boire|peu importe|gorg|GORG|boi|BOI|distribu|DISTRIBU|donne|DONNE|CUL SEC|[Cc]ul sec|🥃|🍺|immunité|Raté !/;
+const QUICK = /rien à boire|ne coûte rien|peu importe|gorg|GORG|boi|BOI|distribu|DISTRIBU|donne|DONNE|CUL SEC|[Cc]ul sec|🥃|🍺|immunité|Raté !/;
 
 export function softText(s: string) {
   if (!s || !QUICK.test(s)) return s;

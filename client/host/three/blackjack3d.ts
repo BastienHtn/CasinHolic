@@ -285,7 +285,7 @@ export class Blackjack3DScene extends BlackjackScene {
   private slowMo3D(m: THREE.Mesh, sl: CardSlot) {
     const t = this.target(sl);
     this.focus.set(t.x, 0.9, t.z);
-    sfx.bassDrop();
+    sfx.drumRoll(2.2);
     const tl = gsap.timeline();
     tl.to(this, { zk: 1, duration: 0.8, ease: 'power2.out' }, 0);
     tl.to(m.position, { x: t.x, z: t.z, duration: 0.8, ease: 'power2.out' }, 0);
@@ -295,7 +295,7 @@ export class Blackjack3DScene extends BlackjackScene {
     // puis elle se retourne de gauche à droite autour de son grand axe : jusqu'à la tranche vite,
     // la face se découvre ensuite au ralenti
     tl.to(m.rotation, { z: Math.PI / 2, duration: 0.45, ease: 'power1.in' }, 0.8);
-    tl.to(m.rotation, { z: 0, duration: 0.95, ease: 'power2.out', onComplete: () => sfx.slam() }, 1.25);
+    tl.to(m.rotation, { z: 0, duration: 0.95, ease: 'power2.out', onComplete: () => sfx.drumHit() }, 1.25);
     tl.to(m.rotation, { x: 0, duration: 0.3 }, 2.25);
     tl.to(m.position, { y: t.y, duration: 0.3, ease: 'power2.in' }, 2.25);
     tl.to(this, { zk: 0, duration: 0.6, ease: 'power2.inOut' }, 2.3);
@@ -352,29 +352,8 @@ export class Blackjack3DScene extends BlackjackScene {
     return p;
   }
 
-  /** Piles de jetons devant chaque joueur (couleur du joueur, une pièce par gorgée misée). */
-  private syncChips(g: any) {
-    this.chips.clear();
-    for (const h of g.hands ?? []) {
-      const s = this.seats.get(h.pid);
-      const p = this.ctx.player(h.pid);
-      if (!s || !p) continue;
-      const base = to3(s.x, s.y);
-      const toward = new THREE.Vector3(-base.x, 0, (TABLE.cy - Z0) * S - base.z).normalize().multiplyScalar(1.05);
-      if (!this.chipMats.has(p.color)) this.chipMats.set(p.color, mat(p.color, { roughness: 0.45 }));
-      const m = this.chipMats.get(p.color)!;
-      for (let k = 0; k < h.bet; k++) {
-        const ch = new THREE.Mesh(this.chipGeo, m);
-        ch.castShadow = true;
-        ch.position.set(base.x + toward.x, 0.04 + k * 0.065, base.z + toward.z);
-        this.chips.add(ch);
-      }
-    }
-  }
-
   update(s: any) {
     super.update(s);
-    this.syncChips(s.game);
   }
 
   protected celebrate(g: any) {

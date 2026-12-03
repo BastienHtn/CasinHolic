@@ -82,7 +82,7 @@ function bot(name: string, code: string) {
       }
       if (g.id === 'slots') {
         if (g.phase === 'turn' && g.isActive) act('slots:pull');
-        if (g.phase === 'turn' && !g.isActive && !g.myVote) act('slots:vote', { vote: pick(['win', 'lose']) });
+        if (g.phase === 'turn' && g.canVote && !g.myVote) act('slots:vote', { vote: pick(['win', 'lose']) });
         if (g.phase === 'result' && g.isActive && g.doubleOffered) act('slots:double', { choice: Math.random() < 0.5 });
       }
       if (g.id === 'bouchon') {
@@ -100,15 +100,10 @@ function bot(name: string, code: string) {
         }
       }
       if (g.id === 'blackjack') {
-        if (g.phase === 'bet' && !g.locked) {
-          act('bj:bet', { amount: 1 + Math.floor(Math.random() * 3) });
-          act('bj:lock');
-        }
         if (g.phase === 'turn' && g.isActive) {
           await wait(JOIN ? 1200 + Math.random() * 1500 : 100);
           const t = g.hand?.total ?? 21;
-          if (g.canDouble && (t === 10 || t === 11) && Math.random() < 0.6) act('bj:double');
-          else act(t < 16 || (t < 18 && Math.random() < 0.3) ? 'bj:hit' : 'bj:stand');
+          act(t < 16 || (t < 18 && Math.random() < 0.3) ? 'bj:hit' : 'bj:stand');
         }
       }
       if (g.id === 'sicbo' && g.phase === 'bet' && !g.locked) {

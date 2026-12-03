@@ -207,7 +207,7 @@ export class BouchonScene extends Scene {
         <div class="chips-list" style="margin-top:8px">${rows}</div>${dd}
       </div>
       <div class="hud-box" style="right:24px;top:24px;width:330px;font-size:16px;line-height:1.5">
-        <b class="gold">Règles</b><br>Garde le pouce sur ton écran.<br>Lâche = tu distribues <b>mise × multiplicateur</b>.<br>Bouchon sauté avant = tu bois ta mise.<br>Le dernier à lâcher gagne +${LIMITS.daredevilBonus} 😎
+        <b class="gold">Règles</b><br>Garde le pouce sur ton écran.<br>Lâche = tu distribues <b>mise × multiplicateur</b>.<br>Bouchon sauté avant = tu bois 1 gorgée.<br>Le dernier à lâcher gagne +${LIMITS.daredevilBonus} 😎
         <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:4px">${hist}</div>
       </div>`;
   }

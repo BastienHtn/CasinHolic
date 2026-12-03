@@ -205,12 +205,12 @@ export class BlackjackScene extends Scene {
 
   /**
    * Ralenti de la carte décisive (~2,8 s, comme SUSPENSE_MS côté serveur) : elle arrive de dos en gros plan,
-   * la table s'assombrit, elle se retourne de plus en plus lentement sur un « bass drop », puis rejoint sa place.
+   * la table s'assombrit, elle se retourne de plus en plus lentement sur un léger roulement de tambour, puis rejoint sa place.
    */
   protected slowMo2D(c: Container, sl: CardSlot) {
     const S = 2.6;
     const tl = gsap.timeline();
-    sfx.bassDrop();
+    sfx.drumRoll(2.15);
     tl.to(this.dim, { alpha: 0.62, duration: 0.5 }, 0);
     tl.to(c.position, { x: 800, y: 430, duration: 0.8, ease: 'power2.out' }, 0);
     tl.to(c, { rotation: 0, duration: 0.8 }, 0);
@@ -227,7 +227,7 @@ export class BlackjackScene extends Scene {
       if (sp) sp.c = nc;
       gsap
         .timeline()
-        .to(nc.scale, { x: S, duration: 0.85, ease: 'expo.out', onComplete: () => sfx.slam() })
+        .to(nc.scale, { x: S, duration: 0.85, ease: 'expo.out', onComplete: () => sfx.drumHit() })
         .to(nc.scale, { x: S * 1.08, y: S * 1.08, duration: 0.12, yoyo: true, repeat: 1 })
         .to(nc.position, { x: sl.x, y: sl.y, duration: 0.4, ease: 'power2.inOut' }, '+=0.15')
         .to(nc, { rotation: sl.rot, duration: 0.4 }, '<')
@@ -269,34 +269,22 @@ export class BlackjackScene extends Scene {
         let st = '';
         if (h.status === 'bust') st = tag.bust;
         else if (h.status === 'blackjack') st = '<b class="bjo w">⭐ BJ</b>';
-        if (o) st = tag[o.result] + (o.give ? ` <b class="bjo w">donne ${o.give}</b>` : o.drink ? ` <b class="bjo l">boit ${o.drink}</b>` : '');
+        if (o) st = tag[o.result] + (o.give ? ` <b class="bjo w">donne ${o.give}</b>` : '');
         const active = g.active === h.pid;
         return `<div class="bj-seat ${active ? 'active' : ''}" style="left:${pos.x}px;top:${pos.y}px;--c:${p.color}">
           <div class="who">${avatarHtml(p.avatar, p.color, 34)}<span>${esc(p.name)}</span></div>
-          <div class="line"><span class="chip" style="background:${p.color}">${h.bet}${h.doubled ? '×2' : ''}</span><span class="tot ${h.total > 21 ? 'bust' : ''}">${h.total}</span>${st}</div></div>`;
+          <div class="line"><span class="tot ${h.total > 21 ? 'bust' : ''}">${h.total}</span>${st}</div></div>`;
       })
       .join('');
     const dp = this.dealerLabelPos();
     const dealer = g.dealer?.cards?.length ? `<div class="bj-dealer" style="left:${dp.x}px;top:${dp.y}px">BANQUE <span class="tot ${g.dealer.total > 21 ? 'bust' : ''}">${g.dealer.total}${g.dealer.cards.includes(null) ? ' + ?' : ''}</span>${g.dealer.blackjack ? ' ⭐' : ''}</div>` : '';
-    let banner = `MAIN ${g.round} / ${g.rounds} — Faites vos mises !`;
+    let banner = `MAIN ${g.round} / ${g.rounds}`;
     const act = g.active ? this.ctx.player(g.active) : null;
-    if (g.phase === 'deal') banner = 'Distribution…';
+    if (g.phase === 'deal') banner = `MAIN ${g.round} / ${g.rounds} — Distribution…`;
     if (g.phase === 'turn' && act) banner = `Au tour de <span style="color:${act.color}">${esc(act.name)}</span> : carte ou stop ?`;
     if (g.phase === 'dealer') banner = 'La banque joue…';
     if (g.phase === 'result') banner = g.dealer.total > 21 ? 'La banque saute !' : `La banque fait ${g.dealer.total}`;
-    const waiting =
-      g.phase === 'bet'
-        ? `<div class="bj-bets"><div class="bj-bets-t">MISES DES JOUEURS</div><div class="bj-bets-g">${s.players
-            .filter((p: any) => p.connected)
-            .map((p: any) => {
-              const b = g.bets.find((x: any) => x.pid === p.id);
-              const ok = g.locked.includes(p.id);
-              return `<div class="bj-bet ${ok ? 'ok' : ''}" style="--c:${p.color}">${avatarHtml(p.avatar, p.color, 64)}<div class="n">${esc(p.name)}</div>
-                <div class="amt">${b ? `${b.amount}<small>🍺</small>` : '?'}</div><div class="st">${ok ? '✔ validé' : 'réfléchit…'}</div></div>`;
-            })
-            .join('')}</div></div>`
-        : '';
-    this.hud.innerHTML = `<div class="hud-box" style="left:420px;top:${this.bannerTop}px;width:760px;height:64px;display:flex;align-items:center;justify-content:center"><div class="hud-title" style="font-size:30px">${banner}</div></div>${dealer}${labels}${waiting}`;
+    this.hud.innerHTML = `<div class="hud-box" style="left:420px;top:${this.bannerTop}px;width:760px;height:64px;display:flex;align-items:center;justify-content:center"><div class="hud-title" style="font-size:30px">${banner}</div></div>${dealer}${labels}`;
   }
 
   tick(dt: number) {

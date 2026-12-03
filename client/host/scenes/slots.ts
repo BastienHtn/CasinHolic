@@ -356,12 +356,16 @@ export class SlotsScene extends Scene {
         <div style="font-size:20px;margin-top:6px">${status}</div>
       </div>
       <div class="hud-box" style="left:30px;top:420px;width:400px">
-        <div class="hud-sub" style="margin-bottom:8px">Les autres parient sur le tirage :</div>
+        ${
+          g.phase === 'turn' && !(g.voters ?? []).length
+            ? '<div class="hud-sub" style="margin-bottom:8px">Pronos fermés : plus assez de tirages pour une série de 3.</div>'
+            : `<div class="hud-sub" style="margin-bottom:8px">Les autres parient sur le tirage :</div>
         <div style="display:flex;gap:12px">
           <div style="flex:1"><b style="color:#2ee88a">👍 Gagné</b><div class="vote-col">${voters('win')}</div></div>
           <div style="flex:1"><b style="color:#ff7a85">👎 Perdu</b><div class="vote-col">${voters('lose')}</div></div>
-        </div>
-        <div class="hud-sub" style="font-size:14px;margin-top:8px">Pour l’honneur : rien à boire si tu te trompes.<br>🔮 3 bons pronos d’affilée = 1 gorgée à distribuer</div>
+        </div>`
+        }
+        <div class="hud-sub" style="font-size:14px;margin-top:8px">🔮 3 bons pronos d’affilée = 1 gorgée à distribuer<br>Te tromper ne coûte rien.</div>
       </div>
       <div class="hud-box" style="left:1215px;top:40px;width:360px">
         <div class="hud-title" style="font-size:22px;margin-bottom:8px">CAGNOTTES</div>

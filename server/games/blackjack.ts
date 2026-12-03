@@ -1,10 +1,9 @@
-import { LIMITS } from '../../shared/game-data.ts';
 import { BJ_PAY, DEALER_STANDS, RANKS, SUITS, handValue, isBlackjack, type Card } from '../../shared/blackjack.ts';
 import { shuffle } from '../util.ts';
-import { clampInt, type Game, type Player, type Room } from './game.ts';
+import type { Game, Player, Room } from './game.ts';
 
 type Status = 'play' | 'stand' | 'bust' | 'blackjack';
-interface Hand { pid: string; cards: Card[]; bet: number; status: Status; doubled: boolean }
+interface Hand { pid: string; cards: Card[]; status: Status }
 type Result = 'win' | 'blackjack' | 'push' | 'lose' | 'bust';
 
 const CARD_MS = 420; // rythme de distribution (animation TV)
@@ -16,17 +15,14 @@ export const SUSPENSE_MS = 2800;
 
 /**
  * Black Jack à la table Casinholic.
- * Mise 1–3 gorgées → 2 cartes chacun, la banque en a une cachée → chacun son tour : Carte / Stop / Doubler
- * → la banque retourne sa carte et tire jusqu'à 17 → gagné = tu distribues ta mise, Black Jack = mise ×2,
- * égalité = rien, perdu ou sauté = tu bois ta mise.
+ * Pas de mise : 2 cartes chacun, la banque en a une cachée → chacun son tour : Carte / Stop
+ * → la banque retourne sa carte et tire jusqu'à 17 → battre la banque = tu distribues 1 gorgée,
+ * Black Jack = 3 ; égalité, perdu ou sauté = rien.
  */
 export class BlackjackGame implements Game {
   id = 'blackjack' as const;
-  phase: 'bet' | 'deal' | 'turn' | 'dealer' | 'result' = 'bet';
+  phase: 'deal' | 'turn' | 'dealer' | 'result' = 'deal';
   round = 0;
-  bets = new Map<string, number>();
-  locked = new Set<string>();
-  auto = new Set<string>();
   shoe: Card[] = [];
   hands: Hand[] = [];
   dealer: Card[] = [];
@@ -44,10 +40,6 @@ export class BlackjackGame implements Game {
 
   private nextHand() {
     this.round++;
-    this.phase = 'bet';
-    this.bets.clear();
-    this.locked.clear();
-    this.auto.clear();
     this.hands = [];
     this.dealer = [];
     this.hidden = true;
@@ -56,7 +48,7 @@ export class BlackjackGame implements Game {
     this.suspense = null;
     // sabot de 2 jeux, rebattu à chaque main
     this.shoe = shuffle([0, 1].flatMap(() => SUITS.flatMap((s) => RANKS.map((r) => ({ r, s })))));
-    this.room.after(30000, () => this.deal(), true);
+    this.deal();
   }
 
   private draw() {
@@ -68,33 +60,11 @@ export class BlackjackGame implements Game {
   }
 
   action(p: Player, type: string, data: any) {
-    if (this.phase === 'bet' && !this.locked.has(p.id)) {
-      if (type === 'bj:bet') this.bets.set(p.id, clampInt(data.amount, 1, LIMITS.blackjackBet));
-      if (type === 'bj:lock') {
-        if (!this.bets.has(p.id)) this.bets.set(p.id, 1);
-        this.locked.add(p.id);
-        if (this.room.active.every((x) => this.locked.has(x.id))) {
-          this.room.clearTimer();
-          this.deal();
-        }
-      }
-      return;
-    }
     const h = this.active;
     // seulement le joueur dont c'est le tour, et une seule décision par carte (pas de double clic)
     if (!h || h.pid !== p.id || h.status !== 'play') return;
     if (type === 'bj:hit') this.hit(h);
     if (type === 'bj:stand') this.stand(h);
-    if (type === 'bj:double' && h.cards.length === 2 && !h.doubled) {
-      this.room.stake(p, h.bet);
-      h.bet *= 2;
-      h.doubled = true;
-      h.cards.push(this.draw());
-      const v = handValue(h.cards).total;
-      h.status = v > 21 ? 'bust' : 'stand';
-      if (v >= 21) this.markSuspense(`${h.pid}:${h.cards.length - 1}`);
-      this.afterMove(h);
-    }
   }
 
   private hit(h: Hand) {
@@ -139,16 +109,7 @@ export class BlackjackGame implements Game {
   }
 
   private deal() {
-    if (this.phase !== 'bet') return;
-    for (const p of this.room.active) {
-      if (!this.bets.has(p.id)) {
-        this.bets.set(p.id, 1);
-        this.auto.add(p.id);
-      }
-    }
-    if (this.auto.size) this.room.toast(`🎩 La maison a misé 1 pour ${[...this.auto].map((id) => this.room.player(id)?.name).join(', ')}`);
-    this.hands = [...this.bets].filter(([id]) => this.room.player(id)).map(([pid, bet]) => ({ pid, cards: [], bet, status: 'play' as Status, doubled: false }));
-    for (const h of this.hands) this.room.stake(this.room.player(h.pid)!, h.bet);
+    this.hands = this.room.active.map((p) => ({ pid: p.id, cards: [], status: 'play' as Status }));
     // distribution classique : une carte à chacun, une à la banque, puis la deuxième tournée (banque face cachée)
     for (let k = 0; k < 2; k++) {
       for (const h of this.hands) h.cards.push(this.draw());
@@ -205,13 +166,11 @@ export class BlackjackGame implements Game {
       else if (v === d) result = 'push';
       else result = 'lose';
       const o = { give: 0, drink: 0, result };
-      if (result === 'win') o.give = this.room.win(p, h.bet * BJ_PAY.win);
-      if (result === 'blackjack') o.give = this.room.win(p, h.bet * BJ_PAY.blackjack);
-      // battu par la banque : rien à boire ; sauté (une carte de trop) : 1 gorgée forfaitaire
-      if (result === 'lose') o.drink = this.room.loseBet(p, h.bet);
-      if (result === 'bust') o.drink = this.room.loseBet(p, h.bet, 1);
+      // pas de mise : on gagne (1, ou 3 sur un Black Jack) ou rien
+      if (result === 'win') o.give = this.room.win(p, BJ_PAY.win);
+      if (result === 'blackjack') o.give = this.room.win(p, BJ_PAY.blackjack);
       this.outcome[h.pid] = o;
-      this.room.fx(p, o.give ? 'win' : o.drink ? 'lose' : 'buzz');
+      this.room.fx(p, o.give ? 'win' : result === 'push' ? 'buzz' : 'lose');
     }
     this.phase = 'result';
     this.room.after(6500, () => this.room.distribute(() => (this.round < this.rounds ? this.nextHand() : this.room.gameDone())), true);
@@ -235,7 +194,7 @@ export class BlackjackGame implements Game {
     const k = hk?.startsWith(`${h.pid}:`) ? Number(hk.split(':')[1]) : -1;
     const cards = h.cards.map((c, i) => (forPhone && i === k ? null : c));
     const v = handValue(k >= 0 ? h.cards.filter((_, i) => i !== k) : h.cards);
-    return { pid: h.pid, cards, bet: h.bet, status: k >= 0 ? 'play' : h.status, doubled: h.doubled, total: v.total, soft: v.soft };
+    return { pid: h.pid, cards, status: k >= 0 ? 'play' : h.status, total: v.total, soft: v.soft };
   }
 
   private dealerView(forPhone = false) {
@@ -249,7 +208,6 @@ export class BlackjackGame implements Game {
   hostView() {
     return {
       phase: this.phase, round: this.round, rounds: this.rounds,
-      bets: [...this.bets].map(([pid, amount]) => ({ pid, amount })), locked: [...this.locked],
       hands: this.hands.map((h) => this.handView(h)), dealer: this.dealerView(),
       active: this.active?.pid ?? null, outcome: this.phase === 'result' ? this.outcome : null,
       suspense: this.suspense && Date.now() < this.suspense.until ? { key: this.suspense.key, left: this.suspense.until - Date.now() } : null,
@@ -261,11 +219,9 @@ export class BlackjackGame implements Game {
     const act = this.active;
     return {
       phase: this.phase, round: this.round, rounds: this.rounds,
-      bet: this.bets.get(p.id) ?? null, locked: this.locked.has(p.id),
       hand: h ? this.handView(h, true) : null, dealer: this.dealerView(true),
       suspense: !!this.suspKey(),
       isActive: act?.pid === p.id && act.status === 'play', activeId: act?.pid ?? null,
-      canDouble: act?.pid === p.id && act.cards.length === 2,
       outcome: this.phase === 'result' ? this.outcome[p.id] ?? null : null,
     };
   }

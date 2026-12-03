@@ -56,17 +56,17 @@ health check `/healthz`.
 | Table | Principe | Gains |
 |---|---|---|
 | 🎡 **Roulette** | Tout le monde mise en même temps (1–2 gorgées/pari, 3 max par tour) | Chances simples ×1, douzaines/colonnes ×2, sixains ×4, **plein = cul sec + immunité 👑**. Mise perdue = rien à boire. Zéro = chances simples **en prison** 🔒 (perdues ensuite = 1 gorgée) |
-| 🍾 **Le Bouchon** | Mise 1–2, garde le pouce sur l'écran, le multiplicateur monte | Lâcher = distribuer mise × multi. Bouchon sauté = 1 gorgée. Dernier à lâcher +1 😎 |
+| 🍾 **Le Bouchon** | Mise 1–2, garde le pouce sur l'écran, le multiplicateur monte | Lâcher = distribuer mise × multi. Bouchon sauté = 1 gorgée (pas de pouce posé au départ = 1 aussi). Dernier à lâcher +1 😎 |
 | 🏇 **La Course** | 6 chevaux, cotes tirées à chaque course, mise 1–3 | ×1 à ×4, le gros outsider paie un **cul sec**. Mauvais cheval = 1 gorgée, quelle que soit la mise |
 | 🎲 **Sic Bo** | Tout le monde mise (1–2 gorgées/pari, 3 max par lancer), puis 3 dés sont secoués dans le gobelet et jetés | Petit / Grand / Pair / Impair ×1 (perdus sur un triple), chiffre ×1 par dé, double ×4, total exact ×2 à ×5, **total 4 / 17 ou triple = cul sec**. Le gagnant distribue la **moitié** de son gain (arrondie au-dessus) ; mise perdue = rien à boire |
 | 🔮 **Pachinko** | Chacun son tour, 10 billes : dès qu'on touche la molette de puissance, une bille part toutes les 1,5 s. La puissance réelle ondule et tremble autour de la molette | Tulipe centrale 15 pts, petites tulipes 6, cases 1 / 3 / 5 (trous = 0). Le meilleur score **distribue 3** gorgées, les autres rien |
-| 🎰 **Machine à sous** | Chacun son tour tire le levier sur son tel, les autres parient « gagné / perdu » (pour l'honneur ; 3 bons pronos d'affilée = 1 gorgée à distribuer) | Cagnotte de gorgées (triples +1 à +5), quitte ou double, 777 = vol de ½ cagnotte du leader. 🍺🍺 (2 ou 3 bières) = boire 1, 💀💀💀 = **cul sec**. Fin : **distribution secrète** puis révélation et sacre du Pigeon 🐦 |
+| 🎰 **Machine à sous** | Chacun son tour tire le levier sur son tel, les autres parient « gagné / perdu » : 3 bons pronos d'affilée = 1 gorgée à distribuer, se tromper ne coûte rien. On ne parie que si une série de 3 reste possible (sinon pas de vote, et le levier n'attend pas ce joueur) | Cagnotte de gorgées (triples +1 à +5), quitte ou double, 777 = vol de ½ cagnotte du leader. 🍺🍺 (2 ou 3 bières) = boire 1, 💀💀💀 = **cul sec**. Fin : **distribution secrète** puis révélation et sacre du Pigeon 🐦 |
 
 Entre les tables : événements surprise (Happy Hour ×2, Tournée, Assurance 🛡️, Vengeance).
 Fin de soirée : titres (Flambeur, Chanceux, Assoiffé, Pigeon, Aimant à culs secs) et classement.
 
 Mode alcool : on ne boit jamais sa mise perdue (les gagnants distribuent déjà) ; seules les défaites méritées
-coûtent 1 gorgée forfaitaire (mauvais cheval, Black Jack sauté, bouchon sauté, prison perdue), plus la machine à sous
+coûtent 1 gorgée forfaitaire (mauvais cheval, bouchon sauté, prison perdue), plus la machine à sous
 (🍺🍺 = 1 gorgée, 💀💀💀 = cul sec, quitte ou double raté). En mode soft, les mises perdues coûtent toujours leurs jetons.
 
 Règles transverses : intensité (Apéro ×0,5 / Soirée ×1 / Fin de soirée ×2), plafond de 4 gorgées reçues par
@@ -111,12 +111,11 @@ scripts/simulate.ts bots de test
 
 ### Le Black Jack
 
-Mise 1 à 3 gorgées, 2 cartes chacun (la banque en cache une), puis chacun son tour sur son téléphone :
-**CARTE**, **STOP** ou **DOUBLER** (avec 2 cartes : mise ×2, une seule carte). La banque retourne sa carte et tire
-jusqu'à 17. Plus proche de 21 que la banque (ou banque qui saute) = tu distribues ta mise ; **Black Jack**
-(As + 10/figure d'entrée) = tu distribues ta mise ×2 ; égalité = rien ; battu par la banque = rien à boire ; plus de 21 = 1 gorgée.
-Règles dans shared/blackjack.ts (BJ_PAY, DEALER_STANDS). Avec 2 mains par défaut, la table ajoute
-environ 3 à 4 gorgées au plus gros buveur de la soirée.
+Pas de mise : 2 cartes chacun (la banque en cache une), puis chacun son tour sur son téléphone : **CARTE** ou
+**STOP**. La banque retourne sa carte et tire jusqu'à 17. Plus proche de 21 que la banque (ou banque qui saute) =
+tu distribues **1 gorgée** ; **Black Jack** (As + 10/figure d'entrée) = tu distribues **3 gorgées** ; égalité, perdu
+ou sauté = rien. Les cartes décisives (21 pile ou carte de trop) passent au ralenti sur un léger roulement de tambour.
+Règles dans shared/blackjack.ts (BJ_PAY, DEALER_STANDS).
 
 ### Mode soft (sans alcool)
 
@@ -137,8 +136,9 @@ de chacun en direct à la TV (message `live`).
 - **Le Guichet 💵** : le croupier pousse ses jetons sur le comptoir et annonce une somme ; sur le téléphone, on fait
   glisser des liasses (1, 2, 5, 10, 20, 50 €) vers le comptoir en haut jusqu'à la somme exacte (toucher un billet posé
   le reprend).
-- **Le Bar 🍹** : un client s'accoude au comptoir et commande un cocktail en couches ; on verse les bouteilles
-  (Curaçao, Vodka, Whisky, Rhum, Coca, Jus d'orange) du bas vers le haut. Une mauvaise couche gâche le verre.
+- **Le Bar 🍹** : un client s'accoude au comptoir et commande un cocktail en couches, visible seulement sur la TV ;
+  sur le téléphone on glisse les bouteilles (Curaçao, Vodka, Whisky, Rhum, Coca, Jus d'orange), mélangées à chaque
+  cocktail, vers le verre, du bas vers le haut. Une mauvaise couche gâche le verre.
   3 couches au début, jusqu'à 6 au fil des manches.
 
 ### Le Sic Bo
