@@ -72,4 +72,4 @@
 .rv-pachi b { position: absolute; left: 50%; top: 52%; width: 26px; height: 20px; margin-left: -13px; border-radius: 0 0 13px 13px; background: #ff6fa8; }
 @keyframes pachifall { 0% { transform: translate(0,0); } 25% { transform: translate(-14px,40px); } 50% { transform: translate(8px,80px); } 75% { transform: translate(-6px,120px); } 100% { transform: translate(4px,160px); opacity: 0; } }
 .rv-tulip { font-size: 46px; } .rv-tulip.big { font-size: 74px; }
-.rv-slots { display: flex; gap: 4px; } .rv-slots i { font-style: normal; width: 34px; height: 40px; display: grid; place-items: center; border-radius: 6px; background: #1f6b4a; font-family: var(--title); font-size: 20px; } .rv-slots i.x { background: #111; color: #777; }
+.rv-slots { display: flex; gap: 4px; } .rv-pay .rv-slots { grid-column: span 3; justify-self: end; } .rv-slots i { font-style: normal; width: 34px; height: 40px; display: grid; place-items: center; border-radius: 6px; background: #1f6b4a; font-family: var(--title); font-size: 20px; } .rv-slots i.x { background: #111; color: #777; }

@@ -281,7 +281,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🎚️',
       title: 'Dose ta puissance',
-      short: 'La puissance bouge toute seule autour de ta molette : trop faible, la bille retombe ; trop forte, elle file. Corrige sans arrêt !',
+      short: 'La puissance bouge toute seule autour de ta molette : trop faible, la bille retombe ; trop forte, elle file. Garde le doigt dessus : si tu lâches, la molette retombe à zéro !',
       visual: `<div class="rv">${col('<div class="rv-slider big"><span class="wob"></span></div>', cap('ça bouge tout seul…'))}${arrow()}${col(lose('trop faible :<br>0 pt'), '<div class="rv-tag">bien dosé :<br>vers les tulipes</div>')}</div>`,
     },
     {

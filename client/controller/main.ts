@@ -877,7 +877,7 @@ function pachinkoScreen(g: any): Screen {
           <div class="pachi-info"><div class="muted">Billes</div><div id="pa-balls" class="pa-balls"></div><div class="muted" style="margin-top:14px">Score</div><div id="pa-score" class="pa-score">0</div></div>
           <div class="pslider" id="pslider"><div class="pfill" id="pfill"></div><div class="pthumb" id="pthumb"><span id="pval"></span></div><div class="plabels"><span>fort</span><span>doux</span></div></div>
         </div>
-        <p class="center muted" style="font-size:14px">La puissance réelle ondule toute seule : corrige sans arrêt ! Une bille part toutes les 1,5 s.</p>`,
+        <p class="center muted" style="font-size:14px">Garde le doigt dessus : si tu lâches, la molette retombe ! La puissance ondule toute seule, corrige sans arrêt. Une bille part toutes les 1,5 s.</p>`,
       bind: () => bindPachiSlider(),
       live: () => {
         const st = state.game;
@@ -941,8 +941,25 @@ function bindPachiSlider() {
     show();
     push();
   };
+  // anti-triche : dès que le doigt quitte la molette, elle retombe toute seule vers 0
+  let fall = 0;
+  const drop = () => {
+    cancelAnimationFrame(fall);
+    let t = performance.now();
+    const step = () => {
+      if (!el.isConnected) return;
+      const now = performance.now();
+      ui.pachiPower = Math.max(0, ui.pachiPower - ((now - t) / 1000) * 1.6);
+      t = now;
+      show();
+      push();
+      if (ui.pachiPower > 0) fall = requestAnimationFrame(step);
+    };
+    fall = requestAnimationFrame(step);
+  };
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    cancelAnimationFrame(fall);
     el.setPointerCapture(e.pointerId);
     navigator.vibrate?.(20);
     set(e);
@@ -950,6 +967,7 @@ function bindPachiSlider() {
   el.addEventListener('pointermove', (e) => {
     if (el.hasPointerCapture(e.pointerId)) set(e);
   });
+  el.addEventListener('lostpointercapture', drop);
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   show();
 }

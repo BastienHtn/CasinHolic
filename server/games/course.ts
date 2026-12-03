@@ -128,7 +128,7 @@ export class CourseGame implements Game {
   hostView() {
     const bets = [...this.bets].map(([pid, b]) => ({ pid, ...b }));
     return {
-      phase: this.phase, round: this.round, rounds: this.rounds, odds: this.odds, bets, locked: [...this.locked],
+      phase: this.phase, round: this.round, rounds: this.rounds, odds: this.odds, bets, locked: [...this.locked], fixed: !this.room.soft,
       race: this.phase === 'bet' ? null : this.race,
       raceElapsed: this.phase === 'race' ? Date.now() - this.raceStartedAt : null,
       outcome: this.phase === 'result' ? this.outcome : null,

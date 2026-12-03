@@ -175,7 +175,7 @@ export class CourseScene extends Scene {
   private renderHud(s: any) {
     const g = s.game;
     const bettors: Record<number, string[]> = {};
-    for (const b of g.bets) (bettors[b.horse] ??= []).push(`<span title="${esc(this.ctx.player(b.pid)?.name ?? '')}">${avatarHtml(this.ctx.player(b.pid)?.avatar, this.ctx.player(b.pid)?.color, 22)}<sub>${b.amount}</sub></span>`);
+    for (const b of g.bets) (bettors[b.horse] ??= []).push(`<span title="${esc(this.ctx.player(b.pid)?.name ?? '')}">${avatarHtml(this.ctx.player(b.pid)?.avatar, this.ctx.player(b.pid)?.color, 22)}${g.fixed ? "" : `<sub>${b.amount}</sub>`}</span>`);
     const lanes = HORSES.map((h, i) => {
       const o = g.odds[i];
       const pay = payoutLabel(o.payout);
