@@ -79,7 +79,10 @@ export class SlotsGame implements Game {
    * pour lui et le levier ne l'attend pas (ex. partie de moins de 4 tirages : personne ne parie).
    */
   canPredict(id: string) {
-    if (id === this.activeId) return false;
+    return id !== this.activeId && this.canReach(id);
+  }
+  /** Série de 3 encore atteignable (sans tenir compte de qui tire maintenant). Ne fait que décroître. */
+  private canReach(id: string) {
     let left = 0;
     for (let t = Math.max(0, this.turn); t < this.totalTurns && (this.streak[id] ?? 0) + left < 3; t++) if (this.order[t % this.order.length] !== id) left++;
     return (this.streak[id] ?? 0) + left >= 3;
@@ -285,6 +288,8 @@ export class SlotsGame implements Game {
       votes: Object.fromEntries(this.votes), voteResults: this.voteResults,
       waitingVotes: this.phase === 'turn' ? this.waitingVotes() : [],
       voters: this.phase === 'turn' ? this.voters() : [],
+      // plus personne ne pourra parier jusqu'à la fin (les pronos ne peuvent que se fermer)
+      betsClosed: this.phase === 'final' || !this.room.active.some((x) => this.canReach(x.id)),
       reels: showReels ? this.last?.reels : null, tease: showReels ? this.last?.tease : false,
       spinMs: this.spinMs, spinElapsed: this.phase === 'spin' ? Date.now() - this.spinStartedAt : null,
       result: revealed && this.last ? { label: this.last.label, kind: this.last.kind, gain: this.last.gain, drink: this.last.drink, culsec: !!this.last.culsec, stolenFrom: this.last.stolenFrom } : null,

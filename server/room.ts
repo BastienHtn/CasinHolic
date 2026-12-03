@@ -63,15 +63,16 @@ export class Room {
   mode: Mode = 'lobby';
   settings = {
     intensity: 'soiree' as (typeof INTENSITIES)[number]['id'],
+    // ordre de la soirée par défaut (le Bouchon juste avant la machine à sous, qui ferme toujours)
     tables: [
-      { game: 'roulette' as GameId, rounds: DEFAULT_ROUNDS.roulette, enabled: true },
-      { game: 'bouchon' as GameId, rounds: DEFAULT_ROUNDS.bouchon, enabled: true },
-      { game: 'course' as GameId, rounds: DEFAULT_ROUNDS.course, enabled: true },
-      { game: 'blackjack' as GameId, rounds: DEFAULT_ROUNDS.blackjack, enabled: true },
-      { game: 'sicbo' as GameId, rounds: DEFAULT_ROUNDS.sicbo, enabled: true },
-      { game: 'pachinko' as GameId, rounds: DEFAULT_ROUNDS.pachinko, enabled: true },
       { game: 'guichet' as GameId, rounds: DEFAULT_ROUNDS.guichet, enabled: true },
+      { game: 'roulette' as GameId, rounds: DEFAULT_ROUNDS.roulette, enabled: true },
+      { game: 'pachinko' as GameId, rounds: DEFAULT_ROUNDS.pachinko, enabled: true },
       { game: 'bar' as GameId, rounds: DEFAULT_ROUNDS.bar, enabled: true },
+      { game: 'blackjack' as GameId, rounds: DEFAULT_ROUNDS.blackjack, enabled: true },
+      { game: 'course' as GameId, rounds: DEFAULT_ROUNDS.course, enabled: true },
+      { game: 'sicbo' as GameId, rounds: DEFAULT_ROUNDS.sicbo, enabled: true },
+      { game: 'bouchon' as GameId, rounds: DEFAULT_ROUNDS.bouchon, enabled: true },
       { game: 'slots' as GameId, rounds: DEFAULT_ROUNDS.slots, enabled: true },
     ],
     events: true,
@@ -609,7 +610,7 @@ export class Room {
     if (this.soft) return this.softFinal(best);
     return {
       titles: [
-        { icon: '🎲', title: 'Le Flambeur', desc: 'gorgées misées', ...best((p) => p.stats.staked) },
+        { icon: '💥', title: 'Le Gros Coup', desc: 'gorgées distribuées d’un coup', ...best((p) => p.stats.bestGain) },
         { icon: '🍀', title: 'Le Chanceux', desc: 'gorgées distribuées', ...best((p) => p.stats.given) },
         { icon: '🍺', title: "L'Assoiffé", desc: 'gorgées bues', ...best((p) => p.stats.drunk) },
         { icon: '🐦', title: 'Le Pigeon', desc: 'gorgées reçues des autres', ...best((p) => p.stats.received) },

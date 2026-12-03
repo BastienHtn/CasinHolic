@@ -60,11 +60,22 @@ const ui = {
 let pz = 1;
 /** Pari perdu en mode alcool : on ne boit pas sa mise. */
 const LOST_FREE = '<div class="verdict l">Perdu… mais rien à boire 😮‍💨</div>';
+/** Mode alcool (roulette, sic bo) : un seul pari de 1 par tour. */
+const FIXED_HINT = '<p class="center muted" style="margin:8px 0 0">UN seul pari par tour (mise 1) : touche une autre case pour changer.<br>Gagné = la cote · perdu = rien</p>';
 
+// Hauteur de référence STABLE : les barres d'adresse (en haut ou en bas, ex. Safari iOS, Chrome « barre en bas »)
+// apparaissent / disparaissent au défilement et le clavier réduit l'écran. On garde la plus petite hauteur vue
+// avec barres affichées (le contenu tient toujours, barres visibles) et on ignore le clavier : pas de zoom qui
+// saute en plein geste. On repart de zéro si la largeur change (rotation).
+let baseW = 0, baseH = 0;
 function fitPhone() {
   const w = window.innerWidth;
   const h = window.visualViewport?.height ?? window.innerHeight;
-  pz = Math.round(Math.max(0.74, Math.min(1.2, Math.min(w / 400, h / 740))) * 100) / 100;
+  if (Math.abs(w - baseW) > 40 || !baseH) [baseW, baseH] = [w, h];
+  else if (h < baseH && h > baseH * 0.78) baseH = h; // barre d'adresse affichée (le clavier, lui, mange bien plus)
+  const next = Math.round(Math.max(0.74, Math.min(1.2, Math.min(w / 400, baseH / 740))) * 100) / 100;
+  if (next === pz && document.documentElement.style.getPropertyValue('--pz')) return;
+  pz = next;
   document.documentElement.style.setProperty('--pz', String(pz));
 }
 fitPhone();
@@ -232,7 +243,7 @@ function pickScreen(): Screen {
         // clé stable : le carrousel garde sa page quand quelqu'un se déclare prêt
         key: 'intro' + s.table.index,
         html: () => {
-          const rules = rulesFor(s.table.game as GameId);
+          const rules = rulesFor(s.table.game as GameId, !!s.soft);
           ui.ruleSlide = 0;
           return `<div class="center intro-head"><span class="muted">TABLE ${s.table.index + 1} / ${s.table.total}</span><span class="ih-ic">${s.table.icon}</span><span class="title">${s.table.name}</span>
             ${s.table.happyHour ? '<div class="title" style="color:var(--pink);font-size:20px">🍹 HAPPY HOUR ×2</div>' : ''}</div>
@@ -534,9 +545,9 @@ function rouletteScreen(g: any): Screen {
     return {
       key: 'r-bet' + JSON.stringify([g.spin, g.bets, g.locked, ui.tab, ui.amount, g.prison]),
       html: () => `${header(g, `Tour ${g.spin}/${g.rounds} — Faites vos jeux`)}
-        ${g.locked ? '' : `<div class="center muted" style="margin-top:8px">Mise par pari (gorgées)</div>${amountPicker(Math.min(ui.amount, LIMITS.rouletteBet), LIMITS.rouletteBet, 'amount')}<div class="tabs">${tabs}</div>${grid}`}
-        <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>Mes mises</b><span class="muted">${g.total} / ${g.maxStake}</span></div><div class="mybets">${bets || '<span style="background:none;color:var(--muted)">Aucune mise</span>'}</div></div>
-        ${g.locked ? '<div class="verdict">✔ C’est joué ! Regarde la télé</div>' : `<button class="btn gold" data-act="bet:lock" ${g.total || g.prison.length ? '' : 'disabled'}>Valider mes mises</button>`}`,
+        ${g.locked ? '' : `${g.fixed ? FIXED_HINT : `<div class="center muted" style="margin-top:8px">Mise par pari (gorgées)</div>${amountPicker(Math.min(ui.amount, LIMITS.rouletteBet), LIMITS.rouletteBet, 'amount')}`}<div class="tabs">${tabs}</div>${grid}`}
+        <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>${g.fixed ? 'Mon pari' : 'Mes mises'}</b>${g.fixed ? '' : `<span class="muted">${g.total} / ${g.maxStake}</span>`}</div><div class="mybets">${bets || `<span style="background:none;color:var(--muted)">${g.fixed ? 'Aucun pari' : 'Aucune mise'}</span>`}</div></div>
+        ${g.locked ? '<div class="verdict">✔ C’est joué ! Regarde la télé</div>' : `<button class="btn gold" data-act="bet:lock" ${g.total || g.prison.length ? '' : 'disabled'}>${g.fixed ? 'Valider mon pari' : 'Valider mes mises'}</button>`}`,
     };
   }
   if (g.phase === 'spin')
@@ -667,7 +678,7 @@ function bouchonScreen(g: any): Screen {
   if (g.phase === 'bet')
     return {
       key: 'b-bet' + g.round + g.bet + g.locked,
-      html: () => `${header(g, `Bouteille ${g.round}/${g.rounds}`)}<div class="center" style="margin-top:20px"><div class="big-emoji">🍾</div><div class="title">Ta mise</div><p class="muted">Gain = mise × multiplicateur au moment où tu lâches</p></div>
+      html: () => `${header(g, `Bouteille ${g.round}/${g.rounds}`)}<div class="center" style="margin-top:20px"><div class="big-emoji">🍾</div><div class="title">Ta mise</div><p class="muted">Gain = mise × multiplicateur au moment où tu lâches<br>Bouchon sauté avant = tu bois ta mise</p></div>
         ${g.locked ? `<div class="verdict">✔ ${g.bet} gorgée${g.bet > 1 ? 's' : ''} misée${g.bet > 1 ? 's' : ''}</div><p class="center muted">Prépare ton pouce…</p>` : `${amountPicker(g.bet, LIMITS.bouchonBet, 'bouchon-amount')}<button class="btn gold" data-act="bouchon:lock">Valider</button>`}`,
     };
   if (g.phase === 'ready' || g.phase === 'rising') {
@@ -738,7 +749,7 @@ function courseScreen(g: any): Screen {
       html: () => `${header(g, `Course ${g.round}/${g.rounds} — Choisis ton cheval`)}
         ${HORSES.map((h, i) => `<button class="horse ${selected === i ? 'on' : ''}" style="--hc:${h.color}" data-act="horse" data-h="${i}" ${g.locked ? 'disabled' : ''}>
           <span class="num">${i + 1}</span><span class="nm">${h.name}</span><span class="odd ${g.odds[i] === 'culsec' ? 'cs' : ''}">${payoutLabel(g.odds[i])}</span></button>`).join('')}
-        ${g.locked ? `<div class="verdict">✔ ${amt} gorgée${amt > 1 ? 's' : ''} sur ${HORSES[g.bet.horse].name}</div>` : `<div class="center muted" style="margin-top:12px">Mise</div>${amountPicker(amt, LIMITS.courseBet, 'horse-amount')}<button class="btn gold" data-act="course:lock" ${selected < 0 ? 'disabled' : ''}>Valider mon pari</button>`}`,
+        ${g.locked ? `<div class="verdict">✔ ${g.fixed ? 'Pari' : `${amt} gorgée${amt > 1 ? 's' : ''}`} sur ${HORSES[g.bet.horse].name}</div>` : `${g.fixed ? '<p class="center muted" style="margin-top:12px">Mise fixe de 1 : gagné = la cote, perdu = 1 gorgée</p>' : `<div class="center muted" style="margin-top:12px">Mise</div>${amountPicker(amt, LIMITS.courseBet, 'horse-amount')}`}<button class="btn gold" data-act="course:lock" ${selected < 0 ? 'disabled' : ''}>Valider mon pari</button>`}`,
     };
   }
   if (g.phase === 'race')
@@ -828,9 +839,9 @@ function sicboScreen(g: any): Screen {
     return {
       key: 'sb-bet' + JSON.stringify([g.round, g.bets, g.locked, ui.sbTab, ui.sbAmount]),
       html: () => `${head}
-        ${g.locked ? '' : `<div class="center muted" style="margin-top:8px">Mise par pari (gorgées)</div>${amountPicker(Math.min(ui.sbAmount, LIMITS.sicboBet), LIMITS.sicboBet, 'sb-amount')}<div class="tabs">${tabs}</div>${grid}`}
-        <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>Mes mises</b><span class="muted">${g.total} / ${g.maxStake}</span></div><div class="mybets">${bets || '<span style="background:none;color:var(--muted)">Aucune mise</span>'}</div></div>
-        ${g.locked ? '<div class="verdict">✔ C’est joué ! Regarde la télé</div>' : `<button class="btn gold" data-act="sb:lock" ${g.total ? '' : 'disabled'}>Valider mes mises</button>`}`,
+        ${g.locked ? '' : `${g.fixed ? FIXED_HINT : `<div class="center muted" style="margin-top:8px">Mise par pari (gorgées)</div>${amountPicker(Math.min(ui.sbAmount, LIMITS.sicboBet), LIMITS.sicboBet, 'sb-amount')}`}<div class="tabs">${tabs}</div>${grid}`}
+        <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>${g.fixed ? 'Mon pari' : 'Mes mises'}</b>${g.fixed ? '' : `<span class="muted">${g.total} / ${g.maxStake}</span>`}</div><div class="mybets">${bets || `<span style="background:none;color:var(--muted)">${g.fixed ? 'Aucun pari' : 'Aucune mise'}</span>`}</div></div>
+        ${g.locked ? '<div class="verdict">✔ C’est joué ! Regarde la télé</div>' : `<button class="btn gold" data-act="sb:lock" ${g.total ? '' : 'disabled'}>${g.fixed ? 'Valider mon pari' : 'Valider mes mises'}</button>`}`,
     };
   }
   if (g.phase === 'roll')

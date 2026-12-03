@@ -335,7 +335,7 @@ let introStep = 0;
 
 function renderIntro() {
   const t = state.table;
-  const steps = rulesFor(t.game as GameId);
+  const steps = rulesFor(t.game as GameId, !!state.settings.soft);
   introStep = 0;
   $('#overlay').innerHTML = `<div class="intro2 panel">
     <div class="i2-head"><div class="icon">${t.icon}</div><div><div class="step">Table ${t.index + 1} / ${t.total} · ${t.rounds} ${GAME_INFO[t.game as GameId].unit}</div><h1>${t.name}</h1></div>

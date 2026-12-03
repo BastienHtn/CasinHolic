@@ -55,22 +55,24 @@ health check `/healthz`.
 
 | Table | Principe | Gains |
 |---|---|---|
-| 🎡 **Roulette** | Tout le monde mise en même temps (1–2 gorgées/pari, 3 max par tour) | Chances simples ×1, douzaines/colonnes ×2, sixains ×4, **plein = cul sec + immunité 👑**. Mise perdue = rien à boire. Zéro = chances simples **en prison** 🔒 (perdues ensuite = 1 gorgée) |
-| 🍾 **Le Bouchon** | Mise 1–2, garde le pouce sur l'écran, le multiplicateur monte | Lâcher = distribuer mise × multi. Bouchon sauté = 1 gorgée (pas de pouce posé au départ = 1 aussi). Dernier à lâcher +1 😎 |
-| 🏇 **La Course** | 6 chevaux, cotes tirées à chaque course, mise 1–3 | ×1 à ×4, le gros outsider paie un **cul sec**. Mauvais cheval = 1 gorgée, quelle que soit la mise |
-| 🎲 **Sic Bo** | Tout le monde mise (1–2 gorgées/pari, 3 max par lancer), puis 3 dés sont secoués dans le gobelet et jetés | Petit / Grand / Pair / Impair ×1 (perdus sur un triple), chiffre ×1 par dé, double ×4, total exact ×2 à ×5, **total 4 / 17 ou triple = cul sec**. Le gagnant distribue la **moitié** de son gain (arrondie au-dessus) ; mise perdue = rien à boire |
+| 🎡 **Roulette** | Tout le monde parie en même temps : **un seul pari par tour, mise fixe de 1** (mode soft : 1–2 jetons/pari, 3 max) | Chances simples ×1, douzaines/colonnes ×2, sixains ×4, **plein = cul sec + immunité 👑**. Perdu = rien à boire. Zéro = tout perd (mode soft : chances simples **en prison** 🔒) |
+| 🍾 **Le Bouchon** | Mise 1–2, garde le pouce sur l'écran, le multiplicateur monte | Lâcher = distribuer mise × multi. Bouchon sauté en appuyant encore = **boire sa mise** (pas de pouce posé au départ = 1 gorgée). Dernier à lâcher +1 😎 |
+| 🏇 **La Course** | 6 chevaux, cotes tirées à chaque course, **mise fixe de 1** (mode soft : 1–3) | ×1 à ×4, le gros outsider paie un **cul sec**. Mauvais cheval = 1 gorgée. Pari de la maison (joueur qui n'a pas parié) : gratuit s'il perd |
+| 🎲 **Sic Bo** | Tout le monde parie (**un seul pari par lancer, mise fixe de 1** ; mode soft : 1–2 jetons/pari, 3 max), puis 3 dés sont secoués dans le gobelet et jetés | Petit / Grand / Pair / Impair ×1 (perdus sur un triple), chiffre ×1 par dé, double ×4, total exact ×2 à ×5, **total 4 / 17 ou triple = cul sec**. Perdu = rien à boire |
 | 🔮 **Pachinko** | Chacun son tour, 10 billes : dès qu'on touche la molette de puissance, une bille part toutes les 1,5 s. La puissance réelle ondule et tremble autour de la molette | Tulipe centrale 15 pts, petites tulipes 6, cases 1 / 3 / 5 (trous = 0). Le meilleur score **distribue 3** gorgées, les autres rien |
 | 🎰 **Machine à sous** | Chacun son tour tire le levier sur son tel, les autres parient « gagné / perdu » : 3 bons pronos d'affilée = 1 gorgée à distribuer, se tromper ne coûte rien. On ne parie que si une série de 3 reste possible (sinon pas de vote, et le levier n'attend pas ce joueur) | Cagnotte de gorgées (triples +1 à +5), quitte ou double, 777 = vol de ½ cagnotte du leader. 🍺🍺 (2 ou 3 bières) = boire 1, 💀💀💀 = **cul sec**. Fin : **distribution secrète** puis révélation et sacre du Pigeon 🐦 |
 
 Entre les tables : événements surprise (Happy Hour ×2, Tournée, Assurance 🛡️, Vengeance).
-Fin de soirée : titres (Flambeur, Chanceux, Assoiffé, Pigeon, Aimant à culs secs) et classement.
+Fin de soirée : titres (Gros Coup, Chanceux, Assoiffé, Pigeon, Aimant à culs secs) et classement.
 
-Mode alcool : on ne boit jamais sa mise perdue (les gagnants distribuent déjà) ; seules les défaites méritées
-coûtent 1 gorgée forfaitaire (mauvais cheval, bouchon sauté, prison perdue), plus la machine à sous
-(🍺🍺 = 1 gorgée, 💀💀💀 = cul sec, quitte ou double raté). En mode soft, les mises perdues coûtent toujours leurs jetons.
+Mode alcool : chaque pari a un enjeu. Roulette, Sic Bo et Course se jouent avec **un seul pari de 1** (le choix porte
+sur la case ou le cheval, le gain = la cote) ; perdu = rien, sauf mauvais cheval = 1 gorgée. Le Bouchon se perd
+en buvant sa mise ; la machine à sous fait boire 🍺🍺 = 1 gorgée, 💀💀💀 = cul sec et le quitte ou double raté ; ses
+pronos ne servent qu'à la série de 3. Le Black Jack n'a pas de mise. En mode soft, les mises restent libres et une
+mise perdue coûte ses jetons.
 
 Règles transverses : intensité (Apéro ×0,5 / Soirée ×1 / Fin de soirée ×2), plafond de 4 gorgées reçues par
-distribution et par joueur, la maison mise 1 gorgée pour qui ne mise pas, bouton « C'est bu ✅ » sur le téléphone.
+distribution et par joueur, la maison parie 1 pour qui ne parie pas (sans le faire boire s'il perd), bouton « C'est bu ✅ » sur le téléphone.
 
 Équilibrage : les plafonds sont regroupés dans `LIMITS` (`shared/game-data.ts`). Avec la soirée par défaut
 (Roulette 3 tours, Bouchon 2, Course 2, Machine à sous 4 tours) en intensité *Soirée*, le joueur qui boit le plus

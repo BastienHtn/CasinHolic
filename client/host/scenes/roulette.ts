@@ -325,7 +325,7 @@ export class RouletteScene extends Scene {
   private renderHud(s: any) {
     const g = s.game;
     const status =
-      g.phase === 'bet' ? 'Faites vos jeux !' : g.phase === 'spin' ? 'Rien ne va plus…' : `${g.result} ${g.color.toUpperCase()}${g.result === 0 ? ' — LA PRISON !' : ''}`;
+      g.phase === 'bet' ? 'Faites vos jeux !' : g.phase === 'spin' ? 'Rien ne va plus…' : `${g.result} ${g.color.toUpperCase()}${g.result === 0 ? (g.fixed ? ' — chances simples perdues' : ' — LA PRISON !') : ''}`;
     const byPlayer = new Map<string, any[]>();
     for (const b of g.bets) byPlayer.set(b.pid, [...(byPlayer.get(b.pid) ?? []), b]);
     const rows = s.players

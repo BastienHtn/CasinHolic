@@ -39,6 +39,14 @@ export class RouletteGame implements Game {
     this.room.after(35000, () => this.lock(), true);
   }
 
+  /** Mode alcool : UN seul pari par tour, mise fixe de 1 (une mise perdue ne coûte rien, le choix porte sur la case). */
+  get fixed() {
+    return !this.room.soft;
+  }
+  get maxStake() {
+    return this.fixed ? 1 : MAX_STAKE;
+  }
+
   total(id: string) {
     return (this.bets.get(id) ?? []).reduce((s, b) => s + b.amount, 0);
   }
@@ -48,6 +56,8 @@ export class RouletteGame implements Game {
     if (type === 'bet:add') {
       const key = String(data.key);
       if (!BETS[key]) return;
+      // pari unique : toucher une autre case déplace le pari
+      if (this.fixed) return void this.bets.set(p.id, [{ key, amount: 1 }]);
       const amount = clampInt(data.amount, 1, LIMITS.rouletteBet);
       const list = this.bets.get(p.id) ?? [];
       const allowed = Math.min(amount, MAX_STAKE - this.total(p.id));
@@ -97,7 +107,7 @@ export class RouletteGame implements Game {
         if (n !== 0 && betWins(b.key, n)) o.details.push({ key: b.key, amount: b.amount, status: 'refund', value: 0 });
         else {
           // prison perdue (seconde chance gâchée) : 1 gorgée forfaitaire en mode alcool
-          const v = this.room.loseBet(p, b.amount * 2, 1);
+          const v = this.room.loseBet(p, b.amount * 2);
           o.drink += v;
           o.details.push({ key: b.key, amount: b.amount, status: 'prisonLost', value: v });
         }
@@ -120,7 +130,8 @@ export class RouletteGame implements Game {
             o.give += v;
             o.details.push({ key: b.key, amount: b.amount, status: 'win', value: v });
           }
-        } else if (n === 0 && info.simple && !last) {
+        } else if (n === 0 && info.simple && !last && !this.fixed) {
+          // prison (mode soft seulement) : en mode alcool le zéro fait simplement perdre les chances simples
           newPrison.set(p.id, [...(newPrison.get(p.id) ?? []), b]);
           o.details.push({ key: b.key, amount: b.amount, status: 'prison', value: 0 });
         } else {
@@ -145,7 +156,7 @@ export class RouletteGame implements Game {
     if (this.phase !== 'result') for (const [pid, list] of this.prison) list.forEach((b) => bets.push({ pid, ...b, prison: true }));
     return {
       phase: this.phase, spin: this.spin, rounds: this.rounds, bets,
-      locked: [...this.locked], auto: [...this.autoBets],
+      locked: [...this.locked], auto: [...this.autoBets], fixed: this.fixed,
       result: this.phase === 'bet' ? null : this.result,
       color: this.phase === 'bet' ? null : numberColor(this.result),
       spinMs: SPIN_MS, spinElapsed: this.phase === 'spin' ? Date.now() - this.spinStartedAt : null,
@@ -157,7 +168,7 @@ export class RouletteGame implements Game {
   playerView(p: Player) {
     const showResult = this.phase === 'result';
     return {
-      phase: this.phase, spin: this.spin, rounds: this.rounds, maxStake: MAX_STAKE,
+      phase: this.phase, spin: this.spin, rounds: this.rounds, maxStake: this.maxStake, fixed: this.fixed,
       bets: this.bets.get(p.id) ?? [], prison: this.phase === 'result' ? [] : this.prison.get(p.id) ?? [], total: this.total(p.id),
       locked: this.locked.has(p.id),
       result: showResult ? this.result : null, color: showResult ? numberColor(this.result) : null,

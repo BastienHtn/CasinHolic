@@ -335,6 +335,7 @@ export class SlotsScene extends Scene {
     if (g.phase === 'turn') {
       const wait = (g.waitingVotes ?? []).map((id: string) => this.ctx.player(id)?.name).filter(Boolean);
       status = wait.length ? `🔒 On attend les paris de ${esc(wait.join(', '))}` : 'Tire le levier sur ton téléphone !';
+      if (g.betsClosed) status += '<div style="font-size:15px;color:#ff9aa8;margin-top:4px">Paris fermés jusqu’à la fin</div>';
     }
     if (g.phase === 'spin') status = 'Ça tourne…';
     if (g.phase === 'result' && g.doubleOffered) status = 'Encaisser ou QUITTE OU DOUBLE ?';
@@ -357,15 +358,17 @@ export class SlotsScene extends Scene {
       </div>
       <div class="hud-box" style="left:30px;top:420px;width:400px">
         ${
-          g.phase === 'turn' && !(g.voters ?? []).length
-            ? '<div class="hud-sub" style="margin-bottom:8px">Pronos fermés : plus assez de tirages pour une série de 3.</div>'
+          g.betsClosed && !Object.keys(g.votes ?? {}).length
+            ? '<div style="font-family:var(--title);font-size:30px;color:#ff9aa8;text-align:center;margin:6px 0">🔒 PARIS FERMÉS</div><div class="hud-sub" style="text-align:center;margin-bottom:8px">Plus personne ne peut faire une série de 3 bons pronos d’ici la fin : on ne parie plus, le levier est libre.</div>'
+            : g.phase === 'turn' && !(g.voters ?? []).length
+            ? '<div class="hud-sub" style="margin-bottom:8px">Pas de pari sur ce tirage : personne ne peut encore faire une série de 3.</div>'
             : `<div class="hud-sub" style="margin-bottom:8px">Les autres parient sur le tirage :</div>
         <div style="display:flex;gap:12px">
           <div style="flex:1"><b style="color:#2ee88a">👍 Gagné</b><div class="vote-col">${voters('win')}</div></div>
           <div style="flex:1"><b style="color:#ff7a85">👎 Perdu</b><div class="vote-col">${voters('lose')}</div></div>
         </div>`
         }
-        <div class="hud-sub" style="font-size:14px;margin-top:8px">🔮 3 bons pronos d’affilée = 1 gorgée à distribuer<br>Te tromper ne coûte rien.</div>
+        ${g.betsClosed ? '' : '<div class="hud-sub" style="font-size:14px;margin-top:8px">🔮 3 bons pronos d’affilée = 1 gorgée à distribuer<br>Te tromper ne coûte rien.</div>'}
       </div>
       <div class="hud-box" style="left:1215px;top:40px;width:360px">
         <div class="hud-title" style="font-size:22px;margin-bottom:8px">CAGNOTTES</div>

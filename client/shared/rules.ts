@@ -1,11 +1,14 @@
-import { LIMITS, type GameId } from '../../shared/game-data.ts';
+import { LIMITS, SOFT_CULSEC, type GameId } from '../../shared/game-data.ts';
 import { diceHtml, dieHtml } from './die.ts';
 import { billHtml, bundleHtml, glassHtml } from './quick-html.ts';
 import { BOTTLES, QUICK_PRIZE } from '../../shared/quick.ts';
 
 /**
- * Règles illustrées de chaque mini-jeu.
+ * Règles illustrées de chaque mini-jeu, pensées pour des débutants : 3 ou 4 étapes, une idée par étape,
+ * phrases courtes, pas de jargon (ou expliqué).
  * `visual` = petite scène HTML (classes .rv-*) affichée en grand sur la TV ; `short` = texte du téléphone.
+ * `RULES` vaut pour les deux modes (le mode soft réécrit les textes en jetons, shared/soft-text.ts),
+ * sauf Roulette, Sic Bo et Course : `RULES` = mode soft (mises libres), `ALCOHOL` = mode alcool (un seul pari de 1).
  */
 export interface RuleStep { icon: string; title: string; short: string; visual: string }
 
@@ -18,54 +21,141 @@ const cell = (label: string, cls = '', extra = '') => `<span class="rv-cell ${cl
 const col = (...x: string[]) => `<div class="rv-col">${x.join('')}</div>`;
 const card = (r: string, su: string) => `<span class="rv-card ${su === '♥' || su === '♦' ? 'red' : ''} ${r === '?' ? 'back' : ''}">${r === '?' ? '' : r}<small>${su}</small></span>`;
 const big = (e: string) => `<div class="rv-big">${e}</div>`;
+const cap = (t: string) => `<div class="rv-cap">${t}</div>`;
 
-export const RULES: Record<GameId, RuleStep[]> = {
+// ------------------------------------------------------------ étapes communes
+const rouletteGrid = (c: string) =>
+  phone(`<div class="rv-grid">${cell('ROUGE', 'red', c)}${cell('NOIR', 'black')}${cell('PAIR')}${cell('17', 'black')}${cell('1re 12')}${cell('0', 'green')}</div><div class="rv-btn">Valider ✔</div>`);
+const sicboGrid = (c: string) => phone(`<div class="rv-grid">${cell('PETIT')}${cell('GRAND')}${cell('TOTAL 10', 'black', c)}${cell('TRIPLE', 'red')}</div><div class="rv-btn">Valider ✔</div>`);
+const horses = (amounts = '') => phone(`<div class="rv-horses"><span>1 Mojito ×1</span><span class="on">4 Petit Jaune ×3</span><span>6 Rosé ×4</span></div>${amounts}`);
+
+/** Mode alcool : Roulette, Sic Bo et Course se jouent avec UN seul pari de 1 (gain = la cote, perdu = rien / 1 au cheval). */
+const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
   roulette: [
     {
-      icon: '💰',
-      title: 'Mise tes gorgées',
-      short: `Pose des jetons sur ton tél : 1 jeton = 1 gorgée (${LIMITS.rouletteBet} max par case, ${LIMITS.rouletteTotal} par tour).`,
-      visual: `<div class="rv">${phone(`<div class="rv-grid">${cell('ROUGE', 'red', chip(2))}${cell('NOIR', 'black')}${cell('PAIR')}${cell('17', 'black')}${cell('1re 12')}${cell('0', 'green')}</div><div class="rv-btn">Valider ✔</div>`)}
-        ${arrow('1 jeton = 1 gorgée')}${col(big('🎡'), `<div class="rv-cap">Tout le monde mise<br>en même temps</div>`)}</div>`,
+      icon: '🎯',
+      title: 'Choisis UN pari',
+      short: 'Sur ton tél, choisis une case : une couleur, pair ou impair, un groupe de numéros ou un numéro précis. Un seul pari par tour.',
+      visual: `<div class="rv">${rouletteGrid(chip('✔'))}${arrow('1 pari')}${col(big('🎡'), cap('Tout le monde parie<br>en même temps'))}</div>`,
+    },
+    {
+      icon: '📈',
+      title: 'Plus c’est risqué, plus tu distribues',
+      short: 'Rouge, noir, pair, impair… : 1 gorgée · une douzaine (12 numéros) : 2 · un sixain (6 numéros) : 4 · un numéro précis : CUL SEC + immunité 👑',
+      visual: `<div class="rv rv-ladder">
+        <div class="rv-step" style="--h:1">${cell('ROUGE', 'red')}<b>1 🍺</b><small>1 chance sur 2</small></div>
+        <div class="rv-step" style="--h:2">${cell('2e 12')}<b>2 🍺</b><small>1 sur 3</small></div>
+        <div class="rv-step" style="--h:3">${cell('13-18')}<b>4 🍺</b><small>1 sur 6</small></div>
+        <div class="rv-step" style="--h:4">${cell('17', 'black')}<b class="cs">CUL SEC 🥃</b><small>1 sur 37</small></div></div>`,
+    },
+    {
+      icon: '🎡',
+      title: 'La bille décide',
+      short: 'Ta case sort : tu DISTRIBUES tes gorgées. Sinon : rien à boire. Si le 0 sort, tout le monde perd (sauf un pari sur le 0).',
+      visual: `<div class="rv">${col(cell('2e 12', '', chip('✔')), cap('pari sur la 2e douzaine'))}${arrow()}
+        ${col(`<div class="rv-ball red">14</div>`, win('14 sort :<br>tu DONNES 2 🍺'))}
+        ${col(`<div class="rv-ball black">8</div>`, lose('8 sort :<br>rien à boire'))}</div>`,
+    },
+  ],
+  sicbo: [
+    {
+      icon: '🎲',
+      title: 'Choisis UN pari',
+      short: 'Le croupier va lancer 3 dés. Sur ton tél, choisis un seul pari sur le résultat.',
+      visual: `<div class="rv">${sicboGrid(chip('✔'))}${arrow('1 pari')}${col(`<div class="rv-cup shake">🎲🎲🎲</div>`, cap('3 dés dans le gobelet'))}</div>`,
+    },
+    {
+      icon: '📈',
+      title: 'Plus c’est rare, plus tu distribues',
+      short: 'Petit (total 4 à 10), Grand (11 à 17), Pair, Impair : 1 gorgée (perdu si les 3 dés sont pareils) · un chiffre : 1 par dé qui le montre · un double : 4 · un total exact : 2 à 5 · triple, total 4 ou 17 : CUL SEC',
+      visual: `<div class="rv rv-ladder">
+        <div class="rv-step" style="--h:1"><b>1 🍺</b><small>Petit · Grand<br>Pair · Impair</small></div>
+        <div class="rv-step" style="--h:2"><b>1 🍺 / dé</b><small>un chiffre ${dieHtml(5, 26)}</small></div>
+        <div class="rv-step" style="--h:3"><b>2 à 5 🍺</b><small>total exact<br>double ${diceHtml([6, 6], 22, 3)} : 4</small></div>
+        <div class="rv-step" style="--h:4"><b class="cs">CUL SEC 🥃</b><small>triple ${diceHtml([3, 3, 3], 20, 3)}<br>ou total 4 / 17</small></div></div>`,
     },
     {
       icon: '🎯',
-      title: 'La bille décide',
-      short: 'Ta case sort : tu DISTRIBUES ta mise × le gain. Sinon : mise perdue, rien à boire.',
-      visual: `<div class="rv">${col(cell('ROUGE', 'red', chip(2)), `<div class="rv-cap">2 gorgées sur Rouge</div>`)}${arrow()}
-        ${col(`<div class="rv-ball red">14</div>`, win('Rouge sort :<br>tu DONNES 2 🍺'))}
-        ${col(`<div class="rv-ball black">8</div>`, lose('Noir sort :<br>mise perdue, rien à boire'))}</div>`,
+      title: 'Gagné ou rien',
+      short: 'Ton pari sort : tu DISTRIBUES ses gorgées. Sinon : rien à boire.',
+      visual: `<div class="rv">${col(cell('TOTAL 14', '', chip('✔')), cap('pari sur le total 14'))}${arrow()}
+        ${col(diceHtml([6, 3, 5], 46, 6), win('6 + 3 + 5 = 14 :<br>tu DONNES 3 🍺'))}
+        ${col(diceHtml([1, 2, 4], 46, 6), lose('7 :<br>rien à boire'))}</div>`,
+    },
+  ],
+  course: [
+    {
+      icon: '🏇',
+      title: 'Choisis ton cheval',
+      short: 'Sur ton tél, choisis un des 6 chevaux. Un seul cheval par course.',
+      visual: `<div class="rv">${horses()}${arrow()}${col(big('🏁'), cap('La course part quand<br>tout le monde a choisi'))}</div>`,
+    },
+    {
+      icon: '📊',
+      title: 'Regarde la cote',
+      short: 'La cote (×1, ×2…) = les gorgées que tu distribues s’il gagne. Le favori rapporte 1, les outsiders 2 à 4, le gros outsider un CUL SEC.',
+      visual: `<div class="rv rv-ladder">
+        <div class="rv-step" style="--h:1"><b>1 🍺</b><small>favori ×1</small></div>
+        <div class="rv-step" style="--h:2"><b>2 🍺</b><small>×2</small></div>
+        <div class="rv-step" style="--h:3"><b>4 🍺</b><small>outsider ×4</small></div>
+        <div class="rv-step" style="--h:4"><b class="cs">CUL SEC 🥃</b><small>le tocard</small></div></div>`,
+    },
+    {
+      icon: '🥇',
+      title: 'Ton cheval gagne ?',
+      short: 'Il gagne : tu DISTRIBUES sa cote. Il perd : tu bois 1 gorgée.',
+      visual: `<div class="rv">${col(cap('cheval ×3'), big('🐎'))}${arrow()}${col(win('1er :<br>tu DONNES 3 🍺'), lose('perdu :<br>tu bois 1 🍺'))}</div>`,
+    },
+  ],
+};
+
+export const RULES: Record<GameId, RuleStep[]> = {
+  // mode soft (mises libres en jetons) ; le mode alcool est dans ALCOHOL
+  roulette: [
+    {
+      icon: '💰',
+      title: 'Mise tes jetons',
+      short: `Sur ton tél, pose tes jetons sur une ou plusieurs cases (${LIMITS.rouletteBet} max par case, ${LIMITS.rouletteTotal} par tour). Tout le monde mise en même temps.`,
+      visual: `<div class="rv">${rouletteGrid(chip(2))}${arrow()}${col(big('🎡'), cap('Tout le monde mise<br>en même temps'))}</div>`,
     },
     {
       icon: '📈',
       title: 'Plus c’est risqué, plus ça paie',
-      short: 'Chances simples ×1 · Douzaines ×2 · Sixains ×4 · Plein (un numéro) = CUL SEC + immunité 👑',
+      short: `Gain = ta mise × : 1 (rouge, noir, pair, impair…) · 2 (une douzaine) · 4 (un sixain, 6 numéros) · ${SOFT_CULSEC} (un numéro précis).`,
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1">${cell('ROUGE', 'red')}<b>×1</b><small>1 chance sur 2</small></div>
         <div class="rv-step" style="--h:2">${cell('2e 12')}<b>×2</b><small>1 sur 3</small></div>
         <div class="rv-step" style="--h:3">${cell('13-18')}<b>×4</b><small>1 sur 6</small></div>
-        <div class="rv-step" style="--h:4">${cell('17', 'black')}<b class="cs">CUL SEC 🥃</b><small>1 sur 37 + immunité 👑</small></div></div>`,
+        <div class="rv-step" style="--h:4">${cell('17', 'black')}<b>×${SOFT_CULSEC}</b><small>1 sur 37</small></div></div>`,
+    },
+    {
+      icon: '🎡',
+      title: 'La bille décide',
+      short: 'Ta case sort : tu gagnes ta mise × le gain. Sinon : tu perds ta mise.',
+      visual: `<div class="rv">${col(cell('ROUGE', 'red', chip(2)), cap('2 jetons sur Rouge'))}${arrow()}
+        ${col(`<div class="rv-ball red">14</div>`, win('Rouge sort :<br>+2 jetons'))}
+        ${col(`<div class="rv-ball black">8</div>`, lose('Noir sort :<br>−2 jetons'))}</div>`,
     },
     {
       icon: '🔒',
       title: 'Attention au zéro',
-      short: 'Si le 0 sort, tes chances simples (rouge, pair…) vont en prison : rejouées au tour suivant, gagné = remboursé, perdu = tu bois 1 gorgée (peu importe la mise).',
-      visual: `<div class="rv">${col(`<div class="rv-ball green">0</div>`, '<div class="rv-cap">Le zéro sort…</div>')}${arrow()}
-        ${col(cell('ROUGE', 'red', chip('🔒', '#555')), '<div class="rv-cap">ta mise part en prison</div>')}${arrow('tour suivant')}
-        ${col(win('Rouge : libéré,<br>rien à boire'), lose('Sinon :<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
+      short: 'Si le 0 sort, tes paris rouge, noir, pair, impair… vont en prison et sont rejoués au tour suivant : gagné = tu récupères ta mise, perdu = tu en perds le double.',
+      visual: `<div class="rv">${col(`<div class="rv-ball green">0</div>`, cap('Le zéro sort…'))}${arrow()}
+        ${col(cell('ROUGE', 'red', chip('🔒', '#555')), cap('ta mise part en prison'))}${arrow('tour suivant')}
+        ${col(win('Rouge : mise<br>récupérée'), lose('Sinon :<br>−2× la mise'))}</div>`,
     },
   ],
   slots: [
     {
       icon: '🕹️',
-      title: 'Chacun son tour au levier',
-      short: 'Quand c’est ton tour, tire le levier sur ton téléphone (glisse vers le bas).',
-      visual: `<div class="rv">${phone(`<div class="rv-lever"><div class="knob"></div><div class="stick"></div></div><div class="rv-cap">⬇ glisse !</div>`)}${arrow()}${col(big('🎰'), '<div class="rv-cap">Les rouleaux tournent<br>sur la télé</div>')}</div>`,
+      title: 'À ton tour, tire le levier',
+      short: 'Chacun son tour : glisse le levier vers le bas sur ton tél, les rouleaux tournent sur la télé.',
+      visual: `<div class="rv">${phone(`<div class="rv-lever"><div class="knob"></div><div class="stick"></div></div><div class="rv-cap">⬇ glisse !</div>`)}${arrow()}${col(big('🎰'), cap('Les rouleaux tournent<br>sur la télé'))}</div>`,
     },
     {
       icon: '💰',
       title: 'Remplis ta cagnotte',
-      short: '🍒🍒🍒 +1 · 🍋🍋🍋 +2 · 🔔🔔🔔 +3 · 💎💎💎 +5 · paire +1 · 777 = JACKPOT (vole ½ cagnotte du leader). 🍺🍺 (2 ou 3 bières) = tu bois 1 tout de suite · 💀💀💀 = CUL SEC.',
+      short: '3 symboles pareils : +1 à +5 gorgées dans ta cagnotte (2 pareils : +1). 777 : tu voles la moitié de la cagnotte du 1er. 🍺🍺 : tu bois 1 · 💀💀💀 : CUL SEC.',
       visual: `<div class="rv rv-pay">
         <div class="rv-reels">🍒🍒🍒</div><b class="g">+1</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3</b>
         <div class="rv-reels">💎💎💎</div><b class="g">+5</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
@@ -74,149 +164,137 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '👍',
       title: 'Les autres parient',
-      short: 'Pendant le tour d’un joueur, les autres votent 👍 gagné / 👎 perdu. 🔮 3 bons pronos d’affilée = 1 gorgée à distribuer ; te tromper ne coûte rien. On ne vote que tant qu’une série de 3 reste possible : le levier n’attend que ces joueurs-là.',
+      short: 'Au tour d’un autre, vote 👍 gagné ou 👎 perdu. 3 bons pronos d’affilée = 1 gorgée à distribuer. Te tromper ne coûte rien.',
       visual: `<div class="rv">${phone('<div class="rv-vote"><span class="up">👍</span><span class="down">👎</span></div>')}${arrow()}${col(win('3 bons d’affilée :<br>+1 à distribuer'), lose('Mauvais pari :<br>rien à boire'))}</div>`,
     },
     {
       icon: '🎲',
       title: 'Quitte ou double, puis distribution',
-      short: 'Après un gain, tu peux tenter quitte ou double : pile = gain doublé, face 💀 = tu perds ce gain et tu le bois. À la fin, chacun distribue sa cagnotte EN SECRET.',
-      visual: `<div class="rv">${col(`<div class="rv-coin">×2</div>`, '<div class="rv-cap">pile : cagnotte ×2</div>')}${col(`<div class="rv-coin dark">💀</div>`, '<div class="rv-cap">face : gain perdu… et bu</div>')}${arrow('à la fin')}${col(big('🤫'), '<div class="rv-cap">distribution secrète<br>de ta cagnotte</div>')}</div>`,
+      short: 'Après un gain, tu peux jouer à pile ou face : pile = gain doublé, face = tu bois ce gain. À la fin, chacun distribue sa cagnotte EN SECRET.',
+      visual: `<div class="rv">${col(`<div class="rv-coin">×2</div>`, cap('pile : gain ×2'))}${col(`<div class="rv-coin dark">💀</div>`, cap('face : tu le bois'))}${arrow('à la fin')}${col(big('🤫'), cap('distribution secrète<br>de ta cagnotte'))}</div>`,
     },
   ],
   bouchon: [
     {
       icon: '💰',
       title: 'Mise 1 ou 2 gorgées',
-      short: `Choisis ta mise (1 à ${LIMITS.bouchonBet} gorgées) et valide.`,
-      visual: `<div class="rv">${phone(`<div class="rv-amounts">${chip(1, '#555')}${chip(2)}</div><div class="rv-btn">Valider ✔</div>`)}${arrow()}${col(big('🍾'), '<div class="rv-cap">Une bouteille<br>bien secouée…</div>')}</div>`,
+      short: `Sur ton tél, choisis ta mise (1 à ${LIMITS.bouchonBet} gorgées) et valide.`,
+      visual: `<div class="rv">${phone(`<div class="rv-amounts">${chip(1, '#555')}${chip(2)}</div><div class="rv-btn">Valider ✔</div>`)}${arrow()}${col(big('🍾'), cap('Une bouteille<br>bien secouée…'))}</div>`,
     },
     {
       icon: '👆',
       title: 'Garde le pouce appuyé',
-      short: 'Pose ton pouce sur l’écran et ne lâche pas : le multiplicateur monte ×1.00 → ×2 → ×5…',
-      visual: `<div class="rv">${phone('<div class="rv-thumb">👆</div><div class="rv-cap">appuie et tiens</div>')}${arrow()}${col('<div class="rv-mult">×1.00 <span>→</span> ×2.40 <span>→</span> ×4.10</div>', '<div class="rv-cap">la bouteille tremble de plus en plus</div>')}</div>`,
+      short: 'Pose ton pouce sur l’écran avant le départ (sinon 1 gorgée) et ne lâche pas : le multiplicateur monte (×1, ×2, ×5…).',
+      visual: `<div class="rv">${phone('<div class="rv-thumb">👆</div><div class="rv-cap">appuie et tiens</div>')}${arrow()}${col('<div class="rv-mult">×1.00 <span>→</span> ×2.40 <span>→</span> ×4.10</div>', cap('la bouteille tremble de plus en plus'))}</div>`,
     },
     {
       icon: '💥',
       title: 'Lâche avant que ça saute !',
-      short: 'Tu lâches à temps : tu DISTRIBUES mise × multiplicateur. Le bouchon saute avant : tu bois 1 gorgée (peu importe la mise). Pas de pouce posé au départ : 1 gorgée aussi.',
-      visual: `<div class="rv">${col('<div class="rv-mult small">Lâché à ×2.5</div>', win('mise 2 × 2.5 :<br>tu DONNES 5 🍺'))}${col(big('💥'), '<div class="rv-cap">POP !</div>')}${col('<div class="rv-mult small">Encore appuyé…</div>', lose('trop tard :<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
-    },
-    {
-      icon: '😎',
-      title: 'Le trompe-la-mort',
-      short: `Le dernier à lâcher (sans exploser) gagne +${LIMITS.daredevilBonus} gorgée à distribuer.`,
-      visual: `<div class="rv">${col(big('😎'), win(`Dernier à lâcher :<br>+${LIMITS.daredevilBonus} bonus`))}</div>`,
+      short: `Tu lâches à temps : tu DISTRIBUES ta mise × le multiplicateur. Trop tard, le bouchon saute : tu BOIS ta mise. Bonus : le dernier à lâcher gagne +${LIMITS.daredevilBonus} 😎`,
+      visual: `<div class="rv">${col('<div class="rv-mult small">Lâché à ×2.5</div>', win('mise 2 × 2.5 :<br>tu DONNES 5 🍺'))}${col(big('💥'), cap('POP !'))}${col('<div class="rv-mult small">Encore appuyé…</div>', lose('mise 2 :<br>tu BOIS 2 🍺'))}</div>`,
     },
   ],
   course: [
     {
       icon: '🏇',
       title: 'Choisis ton cheval',
-      short: `Parie 1 à ${LIMITS.courseBet} gorgées sur un des 6 chevaux.`,
-      visual: `<div class="rv">${phone(`<div class="rv-horses"><span>1 Mojito ×1</span><span class="on">4 Petit Jaune ×3</span><span>6 Rosé ×4</span></div>${`<div class="rv-amounts">${chip(1, '#555')}${chip(2)}${chip(3, '#555')}</div>`}`)}${arrow()}${col(big('🏁'), '<div class="rv-cap">La course part quand<br>tout le monde a parié</div>')}</div>`,
+      short: `Sur ton tél, mise 1 à ${LIMITS.courseBet} jetons sur un des 6 chevaux.`,
+      visual: `<div class="rv">${horses(`<div class="rv-amounts">${chip(1, '#555')}${chip(2)}${chip(3, '#555')}</div>`)}${arrow()}${col(big('🏁'), cap('La course part quand<br>tout le monde a parié'))}</div>`,
     },
     {
       icon: '📊',
       title: 'Regarde la cote',
-      short: 'Favori = gain ×1, outsiders = ×2, ×3, ×4… et le gros outsider paie un CUL SEC 🥃.',
+      short: `Gain = ta mise × la cote : favori ×1, outsiders ×2 à ×4, le gros outsider ×${SOFT_CULSEC}.`,
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1"><b>×1</b><small>favori</small></div>
         <div class="rv-step" style="--h:2"><b>×2</b><small>bonne chance</small></div>
         <div class="rv-step" style="--h:3"><b>×4</b><small>outsider</small></div>
-        <div class="rv-step" style="--h:4"><b class="cs">CUL SEC 🥃</b><small>le tocard</small></div></div>`,
+        <div class="rv-step" style="--h:4"><b>×${SOFT_CULSEC}</b><small>le tocard</small></div></div>`,
     },
     {
       icon: '🥇',
       title: 'Ton cheval gagne ?',
-      short: 'Ton cheval gagne : tu DISTRIBUES mise × cote. Il perd : tu bois 1 gorgée (peu importe la mise).',
-      visual: `<div class="rv">${col('<div class="rv-cap">2 gorgées sur un cheval ×3</div>', big('🐎'))}${arrow()}${col(win('1er :<br>tu DONNES 6 🍺'), lose('perdu :<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
+      short: 'Il gagne : tu gagnes ta mise × la cote. Il perd : tu perds ta mise.',
+      visual: `<div class="rv">${col(cap('2 jetons sur un cheval ×3'), big('🐎'))}${arrow()}${col(win('1er :<br>+6 jetons'), lose('perdu :<br>−2 jetons'))}</div>`,
     },
   ],
   blackjack: [
     {
       icon: '🃏',
-      title: 'Pas de mise : 2 cartes chacun',
-      short: 'Ici on ne mise rien. Tout le monde reçoit 2 cartes, la banque en garde une cachée. Le but : t’approcher de 21 sans dépasser.',
-      visual: `<div class="rv">${col(`<div class="rv-hand">${card('K', '♠')}${card('7', '♥')}</div>`, '<div class="rv-cap">toi : 17</div>')}${col(`<div class="rv-hand">${card('9', '♣')}${card('?', '')}</div>`, '<div class="rv-cap">la banque</div>')}</div>`,
+      title: 'Approche-toi de 21',
+      short: 'Tu reçois 2 cartes. Figures = 10, As = 1 ou 11. Le but : faire plus que la banque sans dépasser 21. Pas de mise.',
+      visual: `<div class="rv">${col(`<div class="rv-hand">${card('K', '♠')}${card('7', '♥')}</div>`, cap('toi : 17'))}${col(`<div class="rv-hand">${card('9', '♣')}${card('?', '')}</div>`, cap('la banque'))}</div>`,
     },
     {
       icon: '👆',
       title: 'Carte ou Stop ?',
-      short: 'Chacun son tour sur ton tél : CARTE pour piocher, STOP pour garder ta main. Au-dessus de 21, tu sautes : perdu.',
-      visual: `<div class="rv">${phone('<div class="rv-bjbtns"><span class="hit">CARTE</span><span class="stand">STOP</span></div>')}${arrow()}${col(`<div class="rv-hand">${card('10', '♠')}${card('6', '♥')}${card('4', '♦')}</div>`, win('20 : bien joué'))}${col(`<div class="rv-hand">${card('K', '♣')}${card('5', '♦')}${card('9', '♠')}</div>`, lose('24 : sauté,<br>perdu'))}</div>`,
+      short: 'À ton tour, sur ton tél : CARTE pour piocher, STOP pour t’arrêter. Plus de 21 : perdu.',
+      visual: `<div class="rv">${phone('<div class="rv-bjbtns"><span class="hit">CARTE</span><span class="stand">STOP</span></div>')}${arrow()}${col(`<div class="rv-hand">${card('10', '♠')}${card('6', '♥')}${card('4', '♦')}</div>`, win('20 : bien joué'))}${col(`<div class="rv-hand">${card('K', '♣')}${card('5', '♦')}${card('9', '♠')}</div>`, lose('24 : perdu'))}</div>`,
     },
     {
       icon: '🏦',
       title: 'Bats la banque',
-      short: 'La banque retourne sa carte et tire jusqu’à 17. Plus proche de 21 qu’elle (ou si elle saute) : tu DISTRIBUES 1 gorgée. Égalité ou perdu : rien.',
-      visual: `<div class="rv">${col(`<div class="rv-hand">${card('9', '♣')}${card('8', '♥')}</div>`, '<div class="rv-cap">banque : 17</div>')}${arrow()}${col('<div class="rv-cap">toi 19</div>', win('tu DONNES 1 🍺'))}${col('<div class="rv-cap">toi 17</div>', '<div class="rv-tag">égalité :<br>rien</div>')}${col('<div class="rv-cap">toi 15</div>', lose('perdu :<br>rien'))}</div>`,
+      short: 'La banque joue en dernier. Tu la bats : tu DISTRIBUES 1 gorgée. Égalité ou perdu : rien.',
+      visual: `<div class="rv">${col(`<div class="rv-hand">${card('9', '♣')}${card('8', '♥')}</div>`, cap('banque : 17'))}${arrow()}${col(cap('toi 19'), win('tu DONNES 1 🍺'))}${col(cap('toi 17'), '<div class="rv-tag">égalité :<br>rien</div>')}${col(cap('toi 15'), lose('perdu :<br>rien'))}</div>`,
     },
     {
       icon: '⭐',
       title: 'Black Jack = 3 gorgées',
-      short: 'As + 10 ou figure dès les 2 premières cartes : BLACK JACK, tu DISTRIBUES 3 gorgées (sauf si la banque en fait un aussi : égalité).',
+      short: 'As + 10 ou figure avec tes 2 premières cartes : BLACK JACK, tu DISTRIBUES 3 gorgées.',
       visual: `<div class="rv">${col(`<div class="rv-hand">${card('A', '♠')}${card('K', '♥')}</div>`, win('BLACK JACK :<br>tu DONNES 3 🍺'))}</div>`,
     },
   ],
+  // mode soft (mises libres en jetons) ; le mode alcool est dans ALCOHOL
   sicbo: [
     {
       icon: '💰',
-      title: 'Mise sur le tapis',
-      short: `Pose tes jetons sur ton tél : 1 jeton = 1 gorgée (${LIMITS.sicboBet} max par case, ${LIMITS.sicboTotal} par lancer). Tout le monde mise en même temps.`,
-      visual: `<div class="rv">${phone(`<div class="rv-grid">${cell('PETIT', '', chip(1))}${cell('GRAND')}${cell('TOTAL 10', 'black', chip(2))}${cell('TRIPLE', 'red')}</div><div class="rv-btn">Valider ✔</div>`)}
-        ${arrow('1 jeton = 1 gorgée')}${col(`<div class="rv-cup">🎲</div>`, '<div class="rv-cap">3 dés dans le gobelet</div>')}</div>`,
-    },
-    {
-      icon: '🥤',
-      title: 'Le gobelet secoue… et jette',
-      short: 'Le croupier met les 3 dés dans le gobelet, secoue et les jette sur la table. La somme des 3 dés décide.',
-      visual: `<div class="rv">${col(`<div class="rv-cup shake">🎲🎲🎲</div>`, '<div class="rv-cap">ça secoue…</div>')}${arrow()}${col(diceHtml([2, 4, 5], 70, 10), '<div class="rv-cap">2 + 4 + 5 = <b style="color:var(--gold)">11</b></div>')}</div>`,
+      title: 'Mise tes jetons',
+      short: `Le croupier va lancer 3 dés. Sur ton tél, mise sur le résultat (${LIMITS.sicboBet} jetons max par case, ${LIMITS.sicboTotal} par lancer).`,
+      visual: `<div class="rv">${sicboGrid(chip(2))}${arrow()}${col(`<div class="rv-cup shake">🎲🎲🎲</div>`, cap('3 dés dans le gobelet'))}</div>`,
     },
     {
       icon: '📈',
       title: 'Plus c’est rare, plus ça paie',
-      short: 'Petit (4-10), Grand (11-17), Pair, Impair : ×1 (perdu sur un triple) · Chiffre : ×1 par dé · Double : ×4 · Total exact : ×2 à ×5 · 4, 17 ou un TRIPLE : CUL SEC 🥃 (pas divisé)',
+      short: `Gain = ta mise × : 1 (Petit 4 à 10, Grand 11 à 17, Pair, Impair ; perdu si les 3 dés sont pareils) · 1 par dé (un chiffre) · 4 (un double) · 2 à 5 (un total exact) · ${SOFT_CULSEC} (triple, total 4 ou 17).`,
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1"><b>×1</b><small>Petit · Grand<br>Pair · Impair</small></div>
-        <div class="rv-step" style="--h:2"><b>×1/dé</b><small>Chiffre ${dieHtml(5, 26)}<br>(jusqu’à ×3)</small></div>
-        <div class="rv-step" style="--h:3"><b>×2 à ×5</b><small>Total exact<br>Double ${diceHtml([6, 6], 22, 3)} ×4</small></div>
-        <div class="rv-step" style="--h:4"><b class="cs">CUL SEC 🥃</b><small>Triple ${diceHtml([3, 3, 3], 20, 3)}<br>ou total 4 / 17</small></div></div>`,
+        <div class="rv-step" style="--h:2"><b>×1 / dé</b><small>un chiffre ${dieHtml(5, 26)}</small></div>
+        <div class="rv-step" style="--h:3"><b>×2 à ×5</b><small>total exact<br>double ${diceHtml([6, 6], 22, 3)} ×4</small></div>
+        <div class="rv-step" style="--h:4"><b>×${SOFT_CULSEC}</b><small>triple ${diceHtml([3, 3, 3], 20, 3)}<br>ou total 4 / 17</small></div></div>`,
     },
     {
       icon: '🎯',
-      title: 'Gagné ou rien',
-      short: 'Ton pari sort : tu DISTRIBUES la MOITIÉ de ta mise × le gain (arrondie au-dessus). Sinon : mise perdue, rien à boire.',
-      visual: `<div class="rv">${col(cell('GRAND', '', chip(2)), '<div class="rv-cap">2 gorgées sur Grand</div>')}${arrow()}
-        ${col(diceHtml([6, 3, 5], 46, 6), win('14 : 2 × 1 = 2,<br>tu DONNES 1 🍺'))}
-        ${col(diceHtml([1, 2, 4], 46, 6), lose('7 : mise perdue,<br>rien à boire'))}</div>`,
+      title: 'Gagné ou perdu',
+      short: 'Ton pari sort : tu gagnes ta mise × le gain. Sinon : tu perds ta mise.',
+      visual: `<div class="rv">${col(cell('GRAND', '', chip(2)), cap('2 jetons sur Grand'))}${arrow()}
+        ${col(diceHtml([6, 3, 5], 46, 6), win('14 :<br>+2 jetons'))}
+        ${col(diceHtml([1, 2, 4], 46, 6), lose('7 :<br>−2 jetons'))}</div>`,
     },
   ],
   pachinko: [
     {
       icon: '🔮',
       title: 'Chacun son tour, 10 billes',
-      short: 'Quand c’est ton tour, touche la molette de puissance sur ton tél : une bille part toutes les 1,5 s, les 10 y passent.',
-      visual: `<div class="rv">${phone('<div class="rv-slider"><span></span></div><div class="rv-cap" style="font-size:13px">molette de puissance</div>')}${arrow('1 bille / 1,5 s')}${col('<div class="rv-pachi"><i></i><i></i><i></i><b></b></div>', '<div class="rv-cap">le plateau à clous</div>')}</div>`,
+      short: 'À ton tour, pose le doigt sur la molette de ton tél : une bille part toutes les 1,5 s.',
+      visual: `<div class="rv">${phone('<div class="rv-slider"><span></span></div><div class="rv-cap" style="font-size:13px">molette de puissance</div>')}${arrow('1 bille / 1,5 s')}${col('<div class="rv-pachi"><i></i><i></i><i></i><b></b></div>', cap('le plateau à clous'))}</div>`,
     },
     {
       icon: '🎚️',
-      title: 'Ajuste sans arrêt',
-      short: 'La puissance ondule et tremble toute seule autour de ta molette : trop faible la bille retombe, trop forte elle file à gauche. Corrige en continu !',
-      visual: `<div class="rv">${col('<div class="rv-slider big"><span class="wob"></span></div>', '<div class="rv-cap">ça bouge tout seul…</div>')}${arrow()}${col(lose('trop faible :<br>retombe, 0 pt'), '<div class="rv-tag">bien dosé :<br>vers les tulipes</div>')}</div>`,
+      title: 'Dose ta puissance',
+      short: 'La puissance bouge toute seule autour de ta molette : trop faible, la bille retombe ; trop forte, elle file. Corrige sans arrêt !',
+      visual: `<div class="rv">${col('<div class="rv-slider big"><span class="wob"></span></div>', cap('ça bouge tout seul…'))}${arrow()}${col(lose('trop faible :<br>0 pt'), '<div class="rv-tag">bien dosé :<br>vers les tulipes</div>')}</div>`,
     },
     {
       icon: '🌷',
       title: 'Vise les tulipes',
-      short: 'Tulipe du centre = JACKPOT 15 pts · petites tulipes = 6 pts · cases du bas : 1, 3 ou 5 pts (les trous noirs : 0).',
+      short: 'Grande tulipe : 15 pts · petites tulipes : 6 pts · cases du bas : 1 à 5 pts (trous noirs : 0).',
       visual: `<div class="rv rv-pay"><span class="rv-tulip big">🌷</span><b class="g">15 pts</b><span class="rv-tulip">🌷</span><b class="g">6 pts</b>
         <span class="rv-slots"><i>1</i><i>3</i><i class="x">0</i><i>5</i><i class="x">0</i><i>3</i><i>1</i></span><b>cases du bas</b></div>`,
     },
     {
       icon: '🏆',
       title: 'Le meilleur distribue',
-      short: 'Après le tour de tout le monde : le meilleur score DISTRIBUE 3 gorgées. Les autres : rien.',
+      short: 'Quand tout le monde a joué, le meilleur score DISTRIBUE 3 gorgées. Les autres : rien.',
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1"><b>2e</b><small>rien</small></div>
         <div class="rv-step" style="--h:4"><b>🥇</b><small>donne 3 🍺</small></div>
@@ -227,42 +305,59 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🤵',
       title: 'Le croupier annonce une somme',
-      short: 'Il pose ses jetons sur le comptoir et réclame un montant, par exemple 37 €.',
-      visual: `<div class="rv">${col('<div class="rv-big">🤵</div>', '<div class="rv-cap">« Ça fera 37 € ! »</div>')}${arrow()}${col(`<div class="rv-mult">37 €</div>`)}</div>`,
+      short: 'Une somme s’affiche, par exemple 37 €. Tout le monde joue en même temps.',
+      visual: `<div class="rv">${col(big('🤵'), cap('« Ça fera 37 € ! »'))}${arrow()}${col(`<div class="rv-mult">37 €</div>`)}</div>`,
     },
     {
       icon: '👆',
-      title: 'Fais glisser les liasses vers le haut',
-      short: 'En bas de ton tél : des liasses de 1, 2, 5, 10, 20 et 50 €. Glisse-les vers le comptoir en haut jusqu’à la somme exacte. Trop ? Touche un billet posé pour le reprendre.',
-      visual: `<div class="rv">${phone(`<div class="rv-cap" style="font-size:12px">comptoir</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:center">${billHtml(20, 44)}${billHtml(10, 44)}${billHtml(5, 44)}${billHtml(2, 44)}</div><div class="rv-cap" style="font-size:20px;color:var(--gold)">37 €</div><div style="display:flex;gap:4px">${bundleHtml(50, 40)}${bundleHtml(10, 40)}${bundleHtml(1, 40)}</div>`)}${arrow('glisse vers le haut')}${col('<div class="rv-big">💵</div>')}</div>`,
+      title: 'Glisse les billets',
+      short: 'Sur ton tél, glisse les liasses du bas vers le comptoir en haut jusqu’à la somme exacte. Trop ? Touche un billet posé pour le reprendre.',
+      visual: `<div class="rv">${phone(`<div class="rv-cap" style="font-size:12px">comptoir</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:center">${billHtml(20, 44)}${billHtml(10, 44)}${billHtml(5, 44)}${billHtml(2, 44)}</div><div class="rv-cap" style="font-size:20px;color:var(--gold)">37 €</div><div style="display:flex;gap:4px">${bundleHtml(50, 40)}${bundleHtml(10, 40)}${bundleHtml(1, 40)}</div>`)}${arrow('glisse vers le haut')}${col(big('💵'))}</div>`,
     },
     {
       icon: '⚡',
       title: 'Le plus rapide gagne',
-      short: `Le premier à poser la somme exacte DISTRIBUE ${QUICK_PRIZE} gorgée. Les autres : rien du tout.`,
-      visual: `<div class="rv">${col('<div class="rv-cap">1er · 2,4 s</div>', win(`tu DONNES ${QUICK_PRIZE} 🍺`))}${col('<div class="rv-cap">les autres</div>', '<div class="rv-tag">rien</div>')}</div>`,
+      short: `Le premier qui pose la somme exacte DISTRIBUE ${QUICK_PRIZE} gorgée. Les autres : rien.`,
+      visual: `<div class="rv">${col(cap('1er · 2,4 s'), win(`tu DONNES ${QUICK_PRIZE} 🍺`))}${col(cap('les autres'), '<div class="rv-tag">rien</div>')}</div>`,
     },
   ],
   bar: [
     {
       icon: '🧑',
-      title: 'Un client commande un cocktail',
-      short: 'Tu es le barman. Le client montre son cocktail sur la TÉLÉ (pas sur ton tél) : des couches de couleur empilées, à servir du BAS vers le HAUT.',
-      visual: `<div class="rv">${col('<div class="rv-big">🧑</div>', '<div class="rv-cap">« Comme ça, s’il vous plaît ! »</div>')}${arrow()}${col(glassHtml(['jus', 'rhum', 'curacao'], 3, 70), '<div class="rv-cap">orange → jaune → bleu</div>')}</div>`,
+      title: 'Regarde la commande sur la TV',
+      short: 'Le cocktail à servir s’affiche seulement sur la TV : des couches de couleur, à verser du BAS vers le HAUT.',
+      visual: `<div class="rv">${col(big('🧑'), cap('« Comme ça, s’il vous plaît ! »'))}${arrow()}${col(glassHtml(['jus', 'rhum', 'curacao'], 3, 70), cap('orange → jaune → bleu'))}</div>`,
     },
     {
       icon: '🍾',
-      title: 'Verse les bouteilles dans l’ordre',
-      short: `Sur ton tél, glisse les bouteilles vers le verre : ${BOTTLES.map((b) => b.name).join(', ')}. Elles changent de place à chaque cocktail ! Une mauvaise couche gâche le verre : on recommence à zéro.`,
+      title: 'Verse dans l’ordre',
+      short: 'Sur ton tél, glisse les bouteilles vers le verre, de la couche du bas à celle du haut. Elles changent de place à chaque cocktail. Une erreur : verre à refaire.',
       visual: `<div class="rv">${phone(`${glassHtml(['jus', 'rhum'], 3, 46, ['jus', 'rhum', 'curacao'])}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">${BOTTLES.map((b) => `<span style="width:30px;height:30px;border-radius:8px;background:${b.color};border:2px solid #fff3"></span>`).join('')}</div>`)}${arrow('bon ordre')}${col(lose('mauvaise couche :<br>verre à refaire'))}</div>`,
     },
     {
       icon: '⚡',
       title: 'Le premier servi gagne',
-      short: `Le premier cocktail parfait DISTRIBUE ${QUICK_PRIZE} gorgée. Les autres : rien. Les cocktails s’allongent au fil des manches.`,
-      visual: `<div class="rv">${col(glassHtml(['coca', 'vodka', 'whisky', 'rhum'], 4, 60), win(`1er : tu DONNES ${QUICK_PRIZE} 🍺`))}${col('<div class="rv-cap">les autres</div>', '<div class="rv-tag">rien</div>')}</div>`,
+      short: `Le premier cocktail parfait DISTRIBUE ${QUICK_PRIZE} gorgée. Les autres : rien.`,
+      visual: `<div class="rv">${col(glassHtml(['coca', 'vodka', 'whisky', 'rhum'], 4, 60), win(`1er : tu DONNES ${QUICK_PRIZE} 🍺`))}${col(cap('les autres'), '<div class="rv-tag">rien</div>')}</div>`,
     },
   ],
 };
 
-export const rulesFor = (g: GameId) => RULES[g];
+/** Mode soft : la machine à sous ne fait pas boire, 🍺 et 💀 coûtent des jetons. */
+const SOFT_STEPS: Partial<Record<GameId, Record<number, Partial<RuleStep>>>> = {
+  slots: {
+    1: {
+      short: '3 symboles pareils : +1 à +5 jetons dans ta cagnotte (2 pareils : +1). 777 : tu voles la moitié de la cagnotte du 1er. Chaque 🍺 : −1 · 💀💀💀 : −½ cagnotte.',
+      visual: `<div class="rv rv-pay">
+        <div class="rv-reels">🍒🍒🍒</div><b class="g">+1</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3</b>
+        <div class="rv-reels">💎💎💎</div><b class="g">+5</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
+        <div class="rv-reels">🍺 ✗ ✗</div><b class="r">−1</b><div class="rv-reels">💀💀💀</div><b class="r">−½</b></div>`,
+    },
+    2: { visual: `<div class="rv">${phone('<div class="rv-vote"><span class="up">👍</span><span class="down">👎</span></div>')}${arrow()}${col(win('3 bons d’affilée :<br>+1 jeton'), lose('raté :<br>−1 jeton'))}</div>` },
+    3: { visual: `<div class="rv">${col(`<div class="rv-coin">×2</div>`, cap('pile : gain ×2'))}${col(`<div class="rv-coin dark">💀</div>`, cap('face : gain perdu'))}${arrow('à la fin')}${col(big('💰'), cap('ta cagnotte rejoint<br>ton total de jetons'))}</div>` },
+  },
+};
+
+/** Règles d'un jeu selon le mode (Roulette, Sic Bo et Course diffèrent en mode alcool : un seul pari de 1). */
+export const rulesFor = (g: GameId, soft = false) =>
+  soft ? RULES[g].map((s, i) => ({ ...s, ...(SOFT_STEPS[g]?.[i] ?? {}) })) : (ALCOHOL[g] ?? RULES[g]);

@@ -37,6 +37,14 @@ export class SicBoGame implements Game {
     this.room.after(35000, () => this.lock(), true);
   }
 
+  /** Mode alcool : UN seul pari par lancer, mise fixe de 1 (le gain = la cote ; perdu = rien). */
+  get fixed() {
+    return !this.room.soft;
+  }
+  get maxStake() {
+    return this.fixed ? 1 : SICBO_MAX;
+  }
+
   total(id: string) {
     return (this.bets.get(id) ?? []).reduce((s, b) => s + b.amount, 0);
   }
@@ -46,6 +54,8 @@ export class SicBoGame implements Game {
     if (type === 'sicbo:add') {
       const key = String(data.key);
       if (!SICBO_BETS[key]) return;
+      // pari unique : toucher une autre case déplace le pari
+      if (this.fixed) return void this.bets.set(p.id, [{ key, amount: 1 }]);
       const list = this.bets.get(p.id) ?? [];
       const allowed = Math.min(clampInt(data.amount, 1, LIMITS.sicboBet), SICBO_MAX - this.total(p.id));
       if (allowed <= 0) return;
@@ -98,8 +108,7 @@ export class SicBoGame implements Game {
           o.culsec += this.room.winCulSec(p);
           o.details.push({ key: b.key, amount: b.amount, win: true, value: 0 });
         } else if (pay > 0) {
-          // mode alcool : le gagnant distribue la moitié de son gain (arrondie au supérieur)
-          const v = this.room.win(p, this.room.soft ? b.amount * pay : Math.ceil((b.amount * pay) / 2));
+          const v = this.room.win(p, b.amount * pay);
           o.give += v;
           o.details.push({ key: b.key, amount: b.amount, win: true, value: v });
         } else {
@@ -120,7 +129,7 @@ export class SicBoGame implements Game {
     for (const [pid, list] of this.bets) list.forEach((b) => bets.push({ pid, ...b }));
     const show = this.phase !== 'bet';
     return {
-      phase: this.phase, round: this.round, rounds: this.rounds, bets, locked: [...this.locked], auto: [...this.auto],
+      phase: this.phase, round: this.round, rounds: this.rounds, bets, locked: [...this.locked], auto: [...this.auto], fixed: this.fixed,
       dice: show ? this.dice : null, total: show ? diceTotal(this.dice) : null,
       rollElapsed: this.phase === 'roll' ? Date.now() - this.rollStartedAt : null,
       outcomes: this.phase === 'result' ? Object.fromEntries(this.outcomes) : null,
@@ -131,7 +140,7 @@ export class SicBoGame implements Game {
   playerView(p: Player) {
     const res = this.phase === 'result';
     return {
-      phase: this.phase, round: this.round, rounds: this.rounds, maxStake: SICBO_MAX,
+      phase: this.phase, round: this.round, rounds: this.rounds, maxStake: this.maxStake, fixed: this.fixed,
       bets: this.bets.get(p.id) ?? [], total: this.total(p.id), locked: this.locked.has(p.id),
       dice: res ? this.dice : null, outcome: res ? this.outcomes.get(p.id) ?? null : null,
       history: this.history.slice(0, 6),

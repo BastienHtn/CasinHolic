@@ -75,7 +75,8 @@ export class CourseGame implements Game {
     if (this.phase !== 'bet' || this.locked.has(p.id)) return;
     if (type === 'course:bet') {
       const horse = clampInt(data.horse, 0, HORSES.length - 1);
-      this.bets.set(p.id, { horse, amount: clampInt(data.amount, 1, LIMITS.courseBet) });
+      // mode alcool : mise fixe de 1 (gain = la cote, mauvais cheval = 1 gorgée)
+      this.bets.set(p.id, { horse, amount: this.room.soft ? clampInt(data.amount, 1, LIMITS.courseBet) : 1 });
     }
     if (type === 'course:lock' && this.bets.has(p.id)) {
       this.locked.add(p.id);
@@ -115,8 +116,8 @@ export class CourseGame implements Game {
         else this.outcome[id] = { give: this.room.win(p, b.amount * pay), drink: 0, culsec: 0 };
         this.room.fx(p, 'win');
       } else {
-        // mauvais cheval : 1 gorgée quelle que soit la mise (mode alcool)
-        this.outcome[id] = { give: 0, drink: this.room.loseBet(p, b.amount, 1), culsec: 0 };
+        // mauvais cheval : on perd sa mise de 1 (1 gorgée en mode alcool) ; le pari de la maison, lui, ne coûte rien
+        this.outcome[id] = { give: 0, drink: this.auto.has(id) ? 0 : this.room.loseBet(p, b.amount, 1), culsec: 0 };
         this.room.fx(p, 'lose');
       }
     }
@@ -137,7 +138,7 @@ export class CourseGame implements Game {
   playerView(p: Player) {
     return {
       phase: this.phase, round: this.round, rounds: this.rounds, odds: this.odds.map((o) => o.payout),
-      bet: this.bets.get(p.id) ?? null, locked: this.locked.has(p.id),
+      bet: this.bets.get(p.id) ?? null, locked: this.locked.has(p.id), fixed: !this.room.soft,
       winner: this.phase === 'result' ? this.race!.order[0] : null,
       podium: this.phase === 'result' ? this.race!.order.slice(0, 3) : null,
       outcome: this.phase === 'result' ? this.outcome[p.id] ?? null : null,
