@@ -523,25 +523,29 @@ function amountPicker(current: number, max: number, act: string) {
 
 function rouletteScreen(g: any): Screen {
   const mine = (key: string) => g.bets.find((b: any) => b.key === key)?.amount;
-  const btn = (key: string, cls = '') => {
-    const info = BETS[key];
+  // la cote est écrite une fois, à côté de la catégorie ; chaque case n'affiche que son nom (+ les chiffres couverts)
+  const btn = (key: string, cls = '', title = BETS[key].short, sub = '') => {
     const m = mine(key);
-    return `<button class="betbtn ${cls}" data-act="bet:add" data-key="${key}" ${g.locked ? 'disabled' : ''}>${esc(info.short)}<small>${payoutLabel(info.payout)}</small>${m ? `<span class="mine">${m}</span>` : ''}</button>`;
+    return `<button class="betbtn ${cls}" data-act="bet:add" data-key="${key}" ${g.locked ? 'disabled' : ''}>${esc(title)}${sub ? `<small class="range">${sub}</small>` : ''}${m ? `<span class="mine">${g.fixed ? '✔' : m}</span>` : ''}</button>`;
   };
+  const cat = (name: string, key: string) => `<div class="betcat"><span>${name}</span><b>${payoutLabel(BETS[key].payout)}</b></div>`;
   if (g.phase === 'bet') {
     let grid = '';
-    if (ui.tab === 'simples') grid = `<div class="betgrid">${btn('rouge', 'rouge')}${btn('noir', 'noir')}${btn('pair')}${btn('impair')}${btn('manque')}${btn('passe')}</div>`;
-    if (ui.tab === 'douz') grid = `<div class="muted" style="margin-top:8px">Douzaines</div><div class="betgrid three">${btn('d1')}${btn('d2')}${btn('d3')}</div><div class="muted" style="margin-top:8px">Colonnes</div><div class="betgrid three">${btn('c1')}${btn('c2')}${btn('c3')}</div>`;
-    if (ui.tab === 'six') grid = `<div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((s) => btn('s' + s)).join('')}</div>`;
+    if (ui.tab === 'simples')
+      grid = `${cat('Chances simples', 'rouge')}<div class="betgrid">${btn('rouge', 'rouge')}${btn('noir', 'noir')}${btn('pair')}${btn('impair')}${btn('manque', '', 'Manque', '1 → 18')}${btn('passe', '', 'Passe', '19 → 36')}</div>`;
+    if (ui.tab === 'douz')
+      grid = `${cat('Douzaines', 'd1')}<div class="betgrid three">${[1, 2, 3].map((d) => btn('d' + d, '', `${d === 1 ? '1re' : d + 'e'} douz.`, `${(d - 1) * 12 + 1} → ${d * 12}`)).join('')}</div>
+        ${cat('Colonnes', 'c1')}<div class="betgrid three">${[1, 2, 3].map((c) => btn('c' + c, '', `Colonne ${c}`, `${c}, ${c + 3}, ${c + 6} … ${c + 33}`)).join('')}</div>`;
+    if (ui.tab === 'six') grid = `${cat('Sixains (6 numéros qui se suivent)', 's1')}<div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((s) => btn('s' + s, '', `Sixain ${s}`, `${(s - 1) * 6 + 1} → ${s * 6}`)).join('')}</div>`;
     if (ui.tab === 'plein')
-      grid = `<p class="muted center" style="margin:8px 0 0">Plein = CUL SEC à imposer + immunité 👑</p><div class="betgrid nums">${Array.from({ length: 37 }, (_, n) => {
+      grid = `${cat('Plein (un seul numéro)', 'n7')}<p class="muted center" style="margin:4px 0 0;font-size:13px">${g.fixed ? 'Cul sec à imposer + immunité 👑' : 'Gros gain + immunité 👑'}</p><div class="betgrid nums">${Array.from({ length: 37 }, (_, n) => {
         const m = mine('n' + n);
-        return `<button class="betbtn ${numberColor(n)}" data-act="bet:add" data-key="n${n}" ${g.locked ? 'disabled' : ''}>${n}${m ? `<span class="mine">${m}</span>` : ''}</button>`;
+        return `<button class="betbtn ${numberColor(n)}" data-act="bet:add" data-key="n${n}" ${g.locked ? 'disabled' : ''}>${n}${m ? `<span class="mine">${g.fixed ? '✔' : m}</span>` : ''}</button>`;
       }).join('')}</div>`;
-    const tabs = [['simples', 'Chances ×1'], ['douz', 'Douz./Col. ×2'], ['six', 'Sixains ×4'], ['plein', 'Plein 🥃']]
+    const tabs = [['simples', 'Chances'], ['douz', 'Douz./Col.'], ['six', 'Sixains'], ['plein', 'Plein']]
       .map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${ui.tab === k ? 'on' : ''}">${l}</button>`)
       .join('');
-    const bets = [...g.prison.map((b: any) => `<span class="prison">🔒 ${b.amount} · ${esc(BETS[b.key].short)}</span>`), ...g.bets.map((b: any) => `<span>${b.amount} · ${esc(BETS[b.key].short)}${g.locked ? '' : `<button data-act="bet:remove" data-key="${b.key}">✕</button>`}</span>`)].join('');
+    const bets = [...g.prison.map((b: any) => `<span class="prison">🔒 ${b.amount} · ${esc(BETS[b.key].short)}</span>`), ...g.bets.map((b: any) => `<span>${g.fixed ? '' : `${b.amount} · `}${esc(BETS[b.key].label)}${g.locked ? '' : `<button data-act="bet:remove" data-key="${b.key}">✕</button>`}</span>`)].join('');
     return {
       key: 'r-bet' + JSON.stringify([g.spin, g.bets, g.locked, ui.tab, ui.amount, g.prison]),
       html: () => `${header(g, `Tour ${g.spin}/${g.rounds} — Faites vos jeux`)}
@@ -554,7 +558,7 @@ function rouletteScreen(g: any): Screen {
     return {
       key: 'r-spin' + g.spin,
       html: () => `${header(g, `Tour ${g.spin}/${g.rounds}`)}<div class="center" style="margin-top:40px"><div class="wait-anim">🎡</div><div class="title">Rien ne va plus…</div><p class="muted">Les yeux sur la télé !</p>
-        <div class="mybets" style="justify-content:center">${g.bets.map((b: any) => `<span>${b.amount} · ${esc(BETS[b.key].short)}</span>`).join('')}</div></div>`,
+        <div class="mybets" style="justify-content:center">${g.bets.map((b: any) => `<span>${g.fixed ? '' : `${b.amount} · `}${esc(BETS[b.key].label)}</span>`).join('')}</div></div>`,
     };
   const o = g.outcome;
   return {
@@ -748,7 +752,7 @@ function courseScreen(g: any): Screen {
       key: 'c-bet' + JSON.stringify([g.round, g.bet, g.locked, ui.horse, ui.horseAmount]),
       html: () => `${header(g, `Course ${g.round}/${g.rounds} — Choisis ton cheval`)}
         ${HORSES.map((h, i) => `<button class="horse ${selected === i ? 'on' : ''}" style="--hc:${h.color}" data-act="horse" data-h="${i}" ${g.locked ? 'disabled' : ''}>
-          <span class="num">${i + 1}</span><span class="nm">${h.name}</span><span class="odd ${g.odds[i] === 'culsec' ? 'cs' : ''}">${payoutLabel(g.odds[i])}</span></button>`).join('')}
+          <span class="num">${i + 1}</span><span class="nm">${h.name}<small>${g.probs ? `${Math.round(g.probs[i] * 100)} % de chances de gagner` : ''}</small></span><span class="odd ${g.odds[i] === 'culsec' ? 'cs' : ''}">${payoutLabel(g.odds[i])}</span></button>`).join('')}
         ${g.locked ? `<div class="verdict">✔ ${g.fixed ? 'Pari' : `${amt} gorgée${amt > 1 ? 's' : ''}`} sur ${HORSES[g.bet.horse].name}</div>` : `${g.fixed ? '<p class="center muted" style="margin-top:12px">Mise fixe de 1 : gagné = la cote, perdu = 1 gorgée</p>' : `<div class="center muted" style="margin-top:12px">Mise</div>${amountPicker(amt, LIMITS.courseBet, 'horse-amount')}`}<button class="btn gold" data-act="course:lock" ${selected < 0 ? 'disabled' : ''}>Valider mon pari</button>`}`,
     };
   }
@@ -819,7 +823,7 @@ function sicboScreen(g: any): Screen {
   const btn = (key: string, label: string, cls = '') => {
     const info = SICBO_BETS[key];
     const m = mine(key);
-    return `<button class="betbtn sb ${cls}" data-act="sb:add" data-key="${key}" ${g.locked ? 'disabled' : ''}>${label}<small>${payoutLabel(info.payout)}</small>${m ? `<span class="mine">${m}</span>` : ''}</button>`;
+    return `<button class="betbtn sb ${cls}" data-act="sb:add" data-key="${key}" ${g.locked ? 'disabled' : ''}>${label}<small>${payoutLabel(info.payout)}</small>${m ? `<span class="mine">${g.fixed ? '✔' : m}</span>` : ''}</button>`;
   };
   if (g.phase === 'bet') {
     let grid = '';
@@ -827,15 +831,15 @@ function sicboScreen(g: any): Screen {
       grid = `<div class="betgrid">${btn('petit', 'PETIT<br><span class="muted">4 à 10</span>')}${btn('grand', 'GRAND<br><span class="muted">11 à 17</span>')}${btn('pair', 'PAIR')}${btn('impair', 'IMPAIR')}</div>
         <p class="muted center" style="margin:6px 0 0;font-size:13px">Perdus si les 3 dés sont identiques</p><div class="betgrid" style="grid-template-columns:1fr">${btn('triple', `TRIPLE ${diceHtml([3, 3, 3], 20, 3)}`, 'rouge')}</div>`;
     if (ui.sbTab === 'chiffres')
-      grid = `<p class="muted center" style="margin:8px 0 0;font-size:13px">×1 par dé qui montre ce chiffre (jusqu’à ×3)</p><div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((n) => btn('c' + n, dieHtml(n, 34))).join('')}</div>`;
+      grid = `<p class="muted center" style="margin:8px 0 0;font-size:13px">${payoutLabel(1)} par dé qui montre ce chiffre (jusqu’à ${payoutLabel(3)})</p><div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((n) => btn('c' + n, dieHtml(n, 34))).join('')}</div>`;
     if (ui.sbTab === 'doubles')
-      grid = `<p class="muted center" style="margin:8px 0 0;font-size:13px">Au moins deux dés identiques : ×4</p><div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((n) => btn('d' + n, diceHtml([n, n], 26, 3))).join('')}</div>`;
+      grid = `<p class="muted center" style="margin:8px 0 0;font-size:13px">Au moins deux dés identiques : ${payoutLabel(4)}</p><div class="betgrid three">${[1, 2, 3, 4, 5, 6].map((n) => btn('d' + n, diceHtml([n, n], 26, 3))).join('')}</div>`;
     if (ui.sbTab === 'totaux')
       grid = `<p class="muted center" style="margin:8px 0 0;font-size:13px">Somme exacte des 3 dés</p><div class="betgrid nums sbt">${Array.from({ length: 14 }, (_, i) => i + 4).map((t) => btn('t' + t, String(t), t === 4 || t === 17 ? 'rouge' : '')).join('')}</div>`;
-    const tabs = [['simples', 'Petit/Grand ×1'], ['chiffres', 'Chiffres'], ['doubles', 'Doubles ×4'], ['totaux', 'Totaux']]
+    const tabs = [['simples', 'Petit/Grand'], ['chiffres', 'Chiffres'], ['doubles', 'Doubles'], ['totaux', 'Totaux']]
       .map(([k, l]) => `<button data-act="sb-tab" data-tab="${k}" class="${ui.sbTab === k ? 'on' : ''}">${l}</button>`)
       .join('');
-    const bets = g.bets.map((b: any) => `<span>${b.amount} · ${esc(SICBO_BETS[b.key].label)}${g.locked ? '' : `<button data-act="sb:remove" data-key="${b.key}">✕</button>`}</span>`).join('');
+    const bets = g.bets.map((b: any) => `<span>${g.fixed ? '' : `${b.amount} · `}${esc(SICBO_BETS[b.key].label)}${g.locked ? '' : `<button data-act="sb:remove" data-key="${b.key}">✕</button>`}</span>`).join('');
     return {
       key: 'sb-bet' + JSON.stringify([g.round, g.bets, g.locked, ui.sbTab, ui.sbAmount]),
       html: () => `${head}
@@ -848,7 +852,7 @@ function sicboScreen(g: any): Screen {
     return {
       key: 'sb-roll' + g.round,
       html: () => `${head}<div class="center" style="margin-top:40px"><div class="wait-anim shake">🎲</div><div class="title">Le gobelet secoue…</div><p class="muted">Les yeux sur la télé !</p>
-        <div class="mybets" style="justify-content:center">${g.bets.map((b: any) => `<span>${b.amount} · ${esc(SICBO_BETS[b.key].short)}</span>`).join('')}</div></div>`,
+        <div class="mybets" style="justify-content:center">${g.bets.map((b: any) => `<span>${g.fixed ? '' : `${b.amount} · `}${esc(SICBO_BETS[b.key].label)}</span>`).join('')}</div></div>`,
     };
   const o = g.outcome;
   const d = g.dice as number[];
@@ -1001,7 +1005,7 @@ function guichetScreen(g: any): Screen {
   quickReset(g);
   const head = header(g, `Somme ${g.round}/${g.rounds}`);
   if (g.phase === 'show')
-    return { key: `gu-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:50px"><div class="big-emoji">🤵</div><div class="title">Le croupier arrive…</div><p class="muted">Prépare tes doigts : glisse les liasses vers le haut !</p></div>` };
+    return { key: `gu-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:50px"><div class="big-emoji">🤵</div><div class="title">Le croupier réfléchit<span class="dots"><i>.</i><i>.</i><i>.</i></span></div><p class="muted">Prépare tes doigts : la somme s’affiche ici dès qu’il l’annonce.</p></div>` };
   if (g.phase === 'result') return quickResult(g, head);
   return {
     key: `gu-play-${g.round}`,
@@ -1071,7 +1075,7 @@ function barScreen(g: any): Screen {
   const head = header(g, `Cocktail ${g.round}/${g.rounds}`);
   const n: number = g.layers ?? g.target?.length ?? 3;
   if (g.phase === 'show')
-    return { key: `bar-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:40px"><div class="big-emoji">🧑</div><div class="title">${esc(g.customer ?? 'Un client')} arrive au bar…</div><p class="muted">Regarde bien la TV : sa commande n’apparaît que là-bas !</p></div>` };
+    return { key: `bar-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:40px"><div class="big-emoji">🧑</div><div class="title">${esc(g.customer ?? 'Un client')} réfléchit<span class="dots"><i>.</i><i>.</i><i>.</i></span></div><p class="muted">Regarde bien la TV : sa commande n’apparaît que là-bas, et ton écran s’active au même moment !</p></div>` };
   if (g.phase === 'result') return quickResult(g, head, g.target ? `<div style="margin-top:14px">${glassHtml(g.target, n, 60)}</div>` : '');
   return {
     key: `bar-play-${g.round}`,

@@ -275,7 +275,11 @@ export class CourseScene extends Scene {
    * quand la tête change, l'ancien leader descend et le nouveau monte, avec un éclair.
    */
   private updateRanking() {
-    const order = HORSES.map((_, i) => i).sort((a, b) => this.progress[b] - this.progress[a]);
+    // un cheval qui a passé la ligne garde sa place pour de bon (ordre d'arrivée) ;
+    // seuls ceux encore en course se classent selon leur avance
+    const done = (h: number) => this.progress[h] >= 1;
+    const order = HORSES.map((_, i) => i).sort((a, b) =>
+      done(a) && done(b) ? this.race.times[a] - this.race.times[b] : done(a) !== done(b) ? (done(a) ? -1 : 1) : this.progress[b] - this.progress[a]);
     const key = order.join();
     const box = document.getElementById('live-rank');
     if (!box || key === this.rankKey) return;

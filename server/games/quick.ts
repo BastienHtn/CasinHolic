@@ -1,4 +1,4 @@
-import { BILLS, BOTTLES, CUSTOMERS, QUICK_PLAY_MS, QUICK_PRIZE, QUICK_SHOW_MS, billsTotal, layersFor } from '../../shared/quick.ts';
+import { BILLS, BOTTLES, CUSTOMERS, QUICK_ARRIVE_MS, QUICK_PLAY_MS, QUICK_PRIZE, QUICK_THINK_MS, billsTotal, layersFor } from '../../shared/quick.ts';
 import { pick, randInt } from '../util.ts';
 import { type Game, type Player, type Room } from './game.ts';
 
@@ -38,7 +38,9 @@ abstract class QuickGame<T> implements Game {
     this.winner = null;
     this.winMs = 0;
     this.reset();
-    this.room.after(QUICK_SHOW_MS, () => this.play());
+    // arrivée, puis réflexion de 2 à 4 s au hasard : personne ne peut anticiper l'annonce
+    const [a, b] = QUICK_THINK_MS;
+    this.room.after(QUICK_ARRIVE_MS[this.id] + a + Math.round(Math.random() * (b - a)), () => this.play());
   }
 
   private play() {
@@ -84,7 +86,8 @@ abstract class QuickGame<T> implements Game {
 
   playerView(p: Player) {
     return {
-      phase: this.phase, round: this.round, rounds: this.rounds, target: this.target, mine: this.progress[p.id] ?? 0,
+      // l'objectif n'est envoyé aux téléphones qu'au moment où le jeu démarre
+      phase: this.phase, round: this.round, rounds: this.rounds, target: this.phase === 'show' ? null : this.target, mine: this.progress[p.id] ?? 0,
       winner: this.winner, winMs: this.winMs, iWon: this.winner === p.id, ...this.extra,
     };
   }

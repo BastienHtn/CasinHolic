@@ -137,7 +137,7 @@ export class CourseGame implements Game {
 
   playerView(p: Player) {
     return {
-      phase: this.phase, round: this.round, rounds: this.rounds, odds: this.odds.map((o) => o.payout),
+      phase: this.phase, round: this.round, rounds: this.rounds, odds: this.odds.map((o) => o.payout), probs: this.odds.map((o) => o.p),
       bet: this.bets.get(p.id) ?? null, locked: this.locked.has(p.id), fixed: !this.room.soft,
       winner: this.phase === 'result' ? this.race!.order[0] : null,
       podium: this.phase === 'result' ? this.race!.order.slice(0, 3) : null,

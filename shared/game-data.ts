@@ -78,7 +78,8 @@ export const SOFT_START = 30;
 let softLabels = false;
 /** Les écrans passent en libellés « jetons » (appelé par la TV / le téléphone selon le réglage du salon). */
 export const setSoftLabels = (on: boolean) => (softLabels = on);
-export const payoutLabel = (p: Payout) => (p === 'culsec' ? (softLabels ? `×${SOFT_CULSEC}` : 'CUL SEC') : `×${p}`);
+/** Ce que rapporte un pari : « 2 🍺 » (gorgées à distribuer) en mode alcool, « ×2 » (multiplicateur de mise) en mode soft. */
+export const payoutLabel = (p: Payout) => (p === 'culsec' ? (softLabels ? `×${SOFT_CULSEC}` : 'CUL SEC') : softLabels ? `×${p}` : `${p} 🍺`);
 
 // ---------------------------------------------------------------- Slots
 export type SymbolId = 'cherry' | 'lemon' | 'bell' | 'diamond' | 'seven' | 'beer' | 'skull';

@@ -35,7 +35,7 @@ const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
     {
       icon: '🎯',
       title: 'Choisis UN pari',
-      short: 'Sur ton tél, choisis une case : une couleur, pair ou impair, un groupe de numéros ou un numéro précis. Un seul pari par tour.',
+      short: 'Sur ton écran, choisis une case : une couleur, pair ou impair, un groupe de numéros ou un numéro précis. Un seul pari par tour.',
       visual: `<div class="rv">${rouletteGrid(chip('✔'))}${arrow('1 pari')}${col(big('🎡'), cap('Tout le monde parie<br>en même temps'))}</div>`,
     },
     {
@@ -61,7 +61,7 @@ const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
     {
       icon: '🎲',
       title: 'Choisis UN pari',
-      short: 'Le croupier va lancer 3 dés. Sur ton tél, choisis un seul pari sur le résultat.',
+      short: 'Le croupier va lancer 3 dés. Sur ton écran, choisis un seul pari sur le résultat.',
       visual: `<div class="rv">${sicboGrid(chip('✔'))}${arrow('1 pari')}${col(`<div class="rv-cup shake">🎲🎲🎲</div>`, cap('3 dés dans le gobelet'))}</div>`,
     },
     {
@@ -87,7 +87,7 @@ const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
     {
       icon: '🏇',
       title: 'Choisis ton cheval',
-      short: 'Sur ton tél, choisis un des 6 chevaux. Un seul cheval par course.',
+      short: 'Sur ton écran, choisis un des 6 chevaux. Un seul cheval par course.',
       visual: `<div class="rv">${horses()}${arrow()}${col(big('🏁'), cap('La course part quand<br>tout le monde a choisi'))}</div>`,
     },
     {
@@ -115,7 +115,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💰',
       title: 'Mise tes jetons',
-      short: `Sur ton tél, pose tes jetons sur une ou plusieurs cases (${LIMITS.rouletteBet} max par case, ${LIMITS.rouletteTotal} par tour). Tout le monde mise en même temps.`,
+      short: `Sur ton écran, pose tes jetons sur une ou plusieurs cases (${LIMITS.rouletteBet} max par case, ${LIMITS.rouletteTotal} par tour). Tout le monde mise en même temps.`,
       visual: `<div class="rv">${rouletteGrid(chip(2))}${arrow()}${col(big('🎡'), cap('Tout le monde mise<br>en même temps'))}</div>`,
     },
     {
@@ -149,7 +149,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🕹️',
       title: 'À ton tour, tire le levier',
-      short: 'Chacun son tour : glisse le levier vers le bas sur ton tél, les rouleaux tournent sur la télé.',
+      short: 'Chacun son tour : glisse le levier vers le bas sur ton écran, les rouleaux tournent sur la télé.',
       visual: `<div class="rv">${phone(`<div class="rv-lever"><div class="knob"></div><div class="stick"></div></div><div class="rv-cap">⬇ glisse !</div>`)}${arrow()}${col(big('🎰'), cap('Les rouleaux tournent<br>sur la télé'))}</div>`,
     },
     {
@@ -178,7 +178,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💰',
       title: 'Mise 1 ou 2 gorgées',
-      short: `Sur ton tél, choisis ta mise (1 à ${LIMITS.bouchonBet} gorgées) et valide.`,
+      short: `Sur ton écran, choisis ta mise (1 à ${LIMITS.bouchonBet} gorgées) et valide.`,
       visual: `<div class="rv">${phone(`<div class="rv-amounts">${chip(1, '#555')}${chip(2)}</div><div class="rv-btn">Valider ✔</div>`)}${arrow()}${col(big('🍾'), cap('Une bouteille<br>bien secouée…'))}</div>`,
     },
     {
@@ -198,7 +198,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🏇',
       title: 'Choisis ton cheval',
-      short: `Sur ton tél, mise 1 à ${LIMITS.courseBet} jetons sur un des 6 chevaux.`,
+      short: `Sur ton écran, mise 1 à ${LIMITS.courseBet} jetons sur un des 6 chevaux.`,
       visual: `<div class="rv">${horses(`<div class="rv-amounts">${chip(1, '#555')}${chip(2)}${chip(3, '#555')}</div>`)}${arrow()}${col(big('🏁'), cap('La course part quand<br>tout le monde a parié'))}</div>`,
     },
     {
@@ -228,7 +228,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '👆',
       title: 'Carte ou Stop ?',
-      short: 'À ton tour, sur ton tél : CARTE pour piocher, STOP pour t’arrêter. Plus de 21 : perdu.',
+      short: 'À ton tour, sur ton écran : CARTE pour piocher, STOP pour t’arrêter. Plus de 21 : perdu.',
       visual: `<div class="rv">${phone('<div class="rv-bjbtns"><span class="hit">CARTE</span><span class="stand">STOP</span></div>')}${arrow()}${col(`<div class="rv-hand">${card('10', '♠')}${card('6', '♥')}${card('4', '♦')}</div>`, win('20 : bien joué'))}${col(`<div class="rv-hand">${card('K', '♣')}${card('5', '♦')}${card('9', '♠')}</div>`, lose('24 : perdu'))}</div>`,
     },
     {
@@ -249,7 +249,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💰',
       title: 'Mise tes jetons',
-      short: `Le croupier va lancer 3 dés. Sur ton tél, mise sur le résultat (${LIMITS.sicboBet} jetons max par case, ${LIMITS.sicboTotal} par lancer).`,
+      short: `Le croupier va lancer 3 dés. Sur ton écran, mise sur le résultat (${LIMITS.sicboBet} jetons max par case, ${LIMITS.sicboTotal} par lancer).`,
       visual: `<div class="rv">${sicboGrid(chip(2))}${arrow()}${col(`<div class="rv-cup shake">🎲🎲🎲</div>`, cap('3 dés dans le gobelet'))}</div>`,
     },
     {
@@ -275,7 +275,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🔮',
       title: 'Chacun son tour, 10 billes',
-      short: 'À ton tour, pose le doigt sur la molette de ton tél : une bille part toutes les 1,5 s.',
+      short: 'À ton tour, pose le doigt sur la molette de ton écran : une bille part toutes les 1,5 s.',
       visual: `<div class="rv">${phone('<div class="rv-slider"><span></span></div><div class="rv-cap" style="font-size:13px">molette de puissance</div>')}${arrow('1 bille / 1,5 s')}${col('<div class="rv-pachi"><i></i><i></i><i></i><b></b></div>', cap('le plateau à clous'))}</div>`,
     },
     {
@@ -311,7 +311,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '👆',
       title: 'Glisse les billets',
-      short: 'Sur ton tél, glisse les liasses du bas vers le comptoir en haut jusqu’à la somme exacte. Trop ? Touche un billet posé pour le reprendre.',
+      short: 'Sur ton écran, glisse les liasses du bas vers le comptoir en haut jusqu’à la somme exacte. Trop ? Touche un billet posé pour le reprendre.',
       visual: `<div class="rv">${phone(`<div class="rv-cap" style="font-size:12px">comptoir</div><div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:center">${billHtml(20, 44)}${billHtml(10, 44)}${billHtml(5, 44)}${billHtml(2, 44)}</div><div class="rv-cap" style="font-size:20px;color:var(--gold)">37 €</div><div style="display:flex;gap:4px">${bundleHtml(50, 40)}${bundleHtml(10, 40)}${bundleHtml(1, 40)}</div>`)}${arrow('glisse vers le haut')}${col(big('💵'))}</div>`,
     },
     {
@@ -331,7 +331,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🍾',
       title: 'Verse dans l’ordre',
-      short: 'Sur ton tél, glisse les bouteilles vers le verre, de la couche du bas à celle du haut. Elles changent de place à chaque cocktail. Une erreur : verre à refaire.',
+      short: 'Sur ton écran, glisse les bouteilles vers le verre, de la couche du bas à celle du haut. Elles changent de place à chaque cocktail. Une erreur : verre à refaire.',
       visual: `<div class="rv">${phone(`${glassHtml(['jus', 'rhum'], 3, 46, ['jus', 'rhum', 'curacao'])}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">${BOTTLES.map((b) => `<span style="width:30px;height:30px;border-radius:8px;background:${b.color};border:2px solid #fff3"></span>`).join('')}</div>`)}${arrow('bon ordre')}${col(lose('mauvaise couche :<br>verre à refaire'))}</div>`,
     },
     {

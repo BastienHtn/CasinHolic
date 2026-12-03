@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { BILL_COLORS, BOTTLES, QUICK_PRIZE, QUICK_SHOW_MS, bottle } from '../../../shared/quick.ts';
+import { BILL_COLORS, BOTTLES, QUICK_ARRIVE_MS, QUICK_PRIZE, QUICK_SHOW_MS, bottle } from '../../../shared/quick.ts';
 import { glassHtml } from '../../shared/quick-html.ts';
 import { sfx } from '../sfx.ts';
 import { Scene, TITLE_FONT, avatarHtml, clamp01, ease, esc, lerp, txt, type Ctx } from './base.ts';
@@ -71,6 +71,15 @@ export abstract class QuickScene extends Scene {
     sfx.tick(0.08);
   }
 
+  /** Secondes avant que la bulle de réflexion n'apparaisse (le temps que le personnage arrive). */
+  protected get arriveS() {
+    return QUICK_ARRIVE_MS[this.g?.id as 'guichet' | 'bar'] / 1000 || 0.3;
+  }
+  /** Contenu de la bulle : « … » animé pendant la réflexion, puis l'objectif dès que le jeu démarre. */
+  private bubbleHtml(g: any) {
+    return g.phase === 'show' ? '<div class="q-think"><i></i><i></i><i></i></div>' : this.bubble(g);
+  }
+
   update(s: any) {
     this.ensureBuilt();
     const g = s.game;
@@ -81,9 +90,11 @@ export abstract class QuickScene extends Scene {
       this.showStart = performance.now() - (g.phase === 'show' ? 0 : QUICK_SHOW_MS);
       this.onNewRound(g);
     }
-    if (g.phase === 'play' && this.playKey !== `p${g.round}`) {
+    const reveal = g.phase === 'play' && this.playKey !== `p${g.round}`;
+    if (reveal) {
       this.playKey = `p${g.round}`;
       sfx.beep(true);
+      sfx.pop();
     }
     if (g.phase === 'result' && this.resultKey !== `r${g.round}`) {
       this.resultKey = `r${g.round}`;
@@ -91,6 +102,7 @@ export abstract class QuickScene extends Scene {
     }
     this.phase = g.phase;
     this.renderHud(s);
+    if (reveal) document.getElementById('q-bubble')?.classList.add('reveal');
   }
 
   protected onNewRound(_g: any) {}
@@ -114,16 +126,16 @@ export abstract class QuickScene extends Scene {
       })
       .join('');
     let status = 'Tout le monde joue sur son téléphone !';
-    if (g.phase === 'show') status = 'Préparez-vous…';
+    if (g.phase === 'show') status = `${g.id === 'bar' ? 'Le client' : 'Le croupier'} réfléchit… tenez-vous prêts !`;
     if (g.phase === 'result') {
       const w = g.winner ? this.ctx.player(g.winner) : null;
       status = w ? `⚡ <b style="color:${w.color}">${esc(w.name)}</b> le plus rapide en ${(g.winMs / 1000).toFixed(1)} s : il distribue ${QUICK_PRIZE} gorgée${QUICK_PRIZE > 1 ? 's' : ''}` : '⏱️ Temps écoulé : personne n’a réussi';
     }
     const b = this.bubbleAt();
-    const showBubble = g.phase !== 'show' || (performance.now() - this.showStart) / 1000 > 1.4;
+    const showBubble = g.phase !== 'show' || (performance.now() - this.showStart) / 1000 > this.arriveS;
     this.hud.innerHTML = `
       <div class="hud-box" style="left:40px;top:24px;width:440px;text-align:center"><div class="hud-title">${this.title(g)}</div><div style="color:#9fb8a8;font-size:17px">${status}</div></div>
-      <div class="q-bubble ${showBubble ? 'on' : ''}" id="q-bubble" style="left:${b.x}px;top:${b.y}px">${this.bubble(g)}</div>
+      <div class="q-bubble ${showBubble ? 'on' : ''}" id="q-bubble" style="left:${b.x}px;top:${b.y}px">${this.bubbleHtml(g)}</div>
       <div class="q-strip">${cards}</div>`;
   }
 
@@ -134,7 +146,7 @@ export abstract class QuickScene extends Scene {
     const b = this.bubbleAt();
     el.style.left = `${b.x}px`;
     el.style.top = `${b.y}px`;
-    if (this.phase === 'show' && !el.classList.contains('on') && (performance.now() - this.showStart) / 1000 > 1.4) {
+    if (this.phase === 'show' && !el.classList.contains('on') && (performance.now() - this.showStart) / 1000 > this.arriveS) {
       el.classList.add('on');
       sfx.pop();
     }

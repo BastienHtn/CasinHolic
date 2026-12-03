@@ -2,7 +2,14 @@
 
 /** Gain du plus rapide (gorgées à distribuer, ou jetons en mode soft). */
 export const QUICK_PRIZE = 1;
-/** Présentation (croupier / client) puis temps de jeu, en ms. */
+/**
+ * Présentation : le croupier (ou le client, après être entré) réfléchit, une bulle « … » au-dessus de la tête,
+ * pendant 2 à 4 s au hasard. Puis il annonce l'objectif, au moment exact où les téléphones s'activent.
+ * QUICK_ARRIVE_MS = temps avant que la bulle de réflexion apparaisse (le client marche jusqu'au comptoir).
+ */
+export const QUICK_ARRIVE_MS = { guichet: 300, bar: 1400 };
+export const QUICK_THINK_MS: [number, number] = [2000, 4000];
+/** Durée moyenne de la présentation (pour recaler l'horloge d'une TV qui arrive en cours de partie). */
 export const QUICK_SHOW_MS = 3800;
 export const QUICK_PLAY_MS = { guichet: 30000, bar: 35000 };
 
