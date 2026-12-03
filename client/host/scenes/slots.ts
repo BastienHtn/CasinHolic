@@ -290,6 +290,7 @@ export class SlotsScene extends Scene {
       });
     };
     gsap.fromTo(this.coin.scale, { x: 0.3, y: 0.3 }, { x: 1, y: 1, duration: 0.4, ease: 'back.out(2)' });
+    sfx.coinToss(2.4);
     step();
     void face;
   }

@@ -28,6 +28,8 @@ host.on('state', (s) => {
   hostState = s;
   const ph = s.game?.phase ?? '';
   if (s.mode !== lastMode || ph !== lastPhase) {
+    if (s.game?.id === 'blackjack' && ph === 'result')
+      log(`  banque ${s.game.dealer.total} (${s.game.dealer.cards.length} cartes) · joueurs ${s.game.hands.map((h: any) => `${h.total}${h.status === 'bust' ? '✗' : ''}`).join(' ')}`);
     log(`[host] ${s.mode}${s.table ? ' · ' + s.table.game : ''}${ph ? ' · ' + ph : ''}${s.dist ? ' · dist:' + s.dist.phase : ''}`);
     lastMode = s.mode;
     lastPhase = ph;

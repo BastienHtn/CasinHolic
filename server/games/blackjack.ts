@@ -16,7 +16,7 @@ export const SUSPENSE_MS = 2800;
 /**
  * Black Jack à la table Casinholic.
  * Pas de mise : 2 cartes chacun, la banque en a une cachée → chacun son tour : Carte / Stop
- * → la banque retourne sa carte et tire jusqu'à 17 → battre la banque = tu distribues 1 gorgée,
+ * → la banque retourne sa carte et tire jusqu'à 17, puis tant qu'un joueur la dépasse → battre la banque = tu distribues 1 gorgée,
  * Black Jack = 3 ; égalité, perdu ou sauté = rien.
  */
 export class BlackjackGame implements Game {
@@ -136,9 +136,13 @@ export class BlackjackGame implements Game {
     this.phase = 'dealer';
     this.hidden = false;
     const alive = this.hands.some((h) => h.status === 'stand');
+    // meilleur total des joueurs encore en jeu (hors Black Jack, déjà payé) : la banque doit le battre
+    const best = Math.max(0, ...this.hands.filter((h) => h.status === 'stand').map((h) => handValue(h.cards).total));
     const step = () => {
       this.suspense = null;
-      if (alive && handValue(this.dealer).total < DEALER_STANDS) {
+      const d = handValue(this.dealer).total;
+      // la banque tire jusqu'à 17, puis continue tant qu'un joueur la dépasse, quitte à sauter
+      if (alive && (d < DEALER_STANDS || d < best)) {
         this.dealer.push(this.draw());
         const v = handValue(this.dealer).total;
         // la banque tombe pile sur 21 ou saute : ralenti

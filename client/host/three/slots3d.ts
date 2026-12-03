@@ -444,7 +444,7 @@ export class Slots3DScene extends SlotsScene {
     this.tossToX = (face ? -Math.PI / 2 : Math.PI / 2) - Math.PI * 2 * 6; // 6 tours en l'air
     this.coinBody.rotation.set(this.tossFromX, 0, 0);
     this.coinBody.traverse((o) => (o.castShadow = true));
-    sfx.whoosh();
+    sfx.coinToss(TOSS_T);
   }
 
   protected showCoinFace(face: number) {
@@ -562,8 +562,7 @@ export class Slots3DScene extends SlotsScene {
           this.coinMode = 'rest';
           this.coinT = 0;
           rb.x = this.tossToX;
-          sfx.coin();
-          sfx.thunk();
+          sfx.coinLand();
         }
       } else if (this.coinMode === 'rest') {
         // petit rebond, puis la pièce vibre sur sa tranche avant de s'immobiliser à plat

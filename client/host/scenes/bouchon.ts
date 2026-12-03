@@ -199,7 +199,7 @@ export class BouchonScene extends Scene {
         return `<div class="row">${this.playerTag(id)} <span class="chip" style="background:#ffcf4d">${mise}</span>${state}</div>`;
       })
       .join('');
-    const hist = (g.history as number[]).map((m) => `<span class="chip" style="background:${m < 2 ? '#ff7a85' : m < 4 ? '#ffcf4d' : '#2ee88a'}">×${m.toFixed(2)}</span>`).join(' ');
+    const hist = (g.history as number[]).map((m) => `<span class="bh-mult" style="background:${m < 2 ? '#ff7a85' : m < 4 ? '#ffcf4d' : '#2ee88a'}">×${m.toFixed(2)}</span>`).join('');
     const dd = g.daredevil && g.participants.length > 1 ? `<div style="margin-top:10px;font-size:18px">😎 Trompe-la-mort : ${this.playerTag(g.daredevil)} (+${LIMITS.daredevilBonus})</div>` : '';
     this.hud.innerHTML = `
       <div class="hud-box" style="left:24px;top:24px;width:330px">
@@ -208,7 +208,7 @@ export class BouchonScene extends Scene {
       </div>
       <div class="hud-box" style="right:24px;top:24px;width:330px;font-size:16px;line-height:1.5">
         <b class="gold">Règles</b><br>Garde le pouce sur ton écran.<br>Lâche = tu distribues <b>mise × multiplicateur</b>.<br>Bouchon sauté avant = tu bois ta mise.<br>Le dernier à lâcher gagne +${LIMITS.daredevilBonus} 😎
-        <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:4px">${hist}</div>
+        ${hist ? `<div class="bh-hist-t">Les bouteilles précédentes ont sauté à :</div><div class="bh-hist">${hist}</div>` : ''}
       </div>`;
   }
 

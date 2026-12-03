@@ -26,7 +26,7 @@ const big = (e: string) => `<div class="rv-big">${e}</div>`;
  * Téléphone : une colonne ; TV : 2 colonnes (3 au-delà de 4 issues) pour ne pas allonger la diapo. `intro` = phrase avant le tableau.
  */
 const odds = (intro: string, rows: [string, string][], outro = '') =>
-  `${intro ? `<span class="rv-odds-in">${intro}</span>` : ''}<span class="rv-odds" style="--c:${rows.length > 4 ? 3 : 2};--r:${Math.ceil(rows.length / (rows.length > 4 ? 3 : 2))}">${rows.map(([l, v]) => `<span class="o"><span>${l}</span><b>${v}</b></span>`).join('')}</span>${outro ? `<span class="rv-odds-out">${outro}</span>` : ''}`;
+  `${intro ? `<span class="rv-odds-in">${intro}</span>` : ''}<span class="rv-odds" style="--c:${rows.length > 4 ? 3 : 2};--r:${Math.ceil(rows.length / (rows.length > 4 ? 3 : 2))}">${rows.map(([l, v]) => `<span class="o"><span>${l}</span><b${v.length <= 14 ? ' class="nw"' : ''}>${v.replace(/ (?=\S+$)/, '&nbsp;')}</b></span>`).join('')}</span>${outro ? `<span class="rv-odds-out">${outro}</span>` : ''}`;
 const cap = (t: string) => `<div class="rv-cap">${t}</div>`;
 
 // ------------------------------------------------------------ étapes communes
@@ -75,7 +75,7 @@ const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
       icon: '🎲',
       title: 'Choisis UN pari',
       short: 'Le croupier va lancer 3 dés. Sur ton écran, choisis un seul pari sur le résultat.',
-      visual: `<div class="rv">${sicboGrid(chip('✔'))}${arrow('1 pari')}${col(`<div class="rv-cup shake">🎲🎲🎲</div>`, cap('3 dés dans le gobelet'))}</div>`,
+      visual: `<div class="rv">${sicboGrid(chip('✔'))}${arrow('1 pari')}${col(`<div class="rv-cup shake">${diceHtml([5, 2, 6], 30, 3)}</div>`, cap('3 dés dans le gobelet'))}</div>`,
     },
     {
       icon: '📈',
@@ -183,17 +183,17 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💰',
       title: 'Remplis ta cagnotte',
-      short: odds('Ce que donne ton tirage :', [
-        ['3 symboles pareils', '+1 à +5 en cagnotte'],
-        ['2 symboles pareils', '+1 en cagnotte'],
+      short: odds('Ce que ton tirage met dans ta cagnotte :', [
+        ['3 symboles pareils', '+1 à +5 🍺'],
+        ['2 symboles pareils', '+1 🍺'],
         ['777', 'tu voles ½ cagnotte du 1er'],
-        ['🍺🍺 (2 ou 3 bières)', 'tu bois 1'],
+        ['🍺🍺 (2 ou 3 bières)', 'tu bois 1 🍺'],
         ['💀💀💀', 'CUL SEC'],
       ]),
       visual: `<div class="rv rv-pay">
-        <div class="rv-reels">🍒🍒🍒</div><b class="g">+1</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3</b>
-        <div class="rv-reels">💎💎💎</div><b class="g">+5</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
-        <div class="rv-reels">🍺🍺 ✗</div><b class="r">bois 1</b><div class="rv-reels">💀💀💀</div><b class="r">CUL SEC</b></div>`,
+        <div class="rv-reels">🍒🍒🍒</div><b class="g">+1 🍺</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3 🍺</b>
+        <div class="rv-reels">💎💎💎</div><b class="g">+5 🍺</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
+        <div class="rv-reels">🍺🍺 ✗</div><b class="r">bois 1 🍺</b><div class="rv-reels">💀💀💀</div><b class="r">CUL SEC</b></div>`,
     },
     {
       icon: '👍',
@@ -276,7 +276,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🏦',
       title: 'Bats la banque',
-      short: odds('La banque joue en dernier.', [
+      short: odds('La banque joue en dernier : elle tire jusqu’à 17, puis continue tant que quelqu’un la dépasse, quitte à sauter.', [
         ['Tu la bats', 'tu DISTRIBUES 1 🍺'],
         ['Égalité ou perdu', 'rien'],
       ]),
@@ -295,7 +295,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
       icon: '💰',
       title: 'Mise tes jetons',
       short: `Le croupier va lancer 3 dés. Sur ton écran, mise sur le résultat (${LIMITS.sicboBet} jetons max par case, ${LIMITS.sicboTotal} par lancer).`,
-      visual: `<div class="rv">${sicboGrid(chip(2))}${arrow()}${col(`<div class="rv-cup shake">🎲🎲🎲</div>`, cap('3 dés dans le gobelet'))}</div>`,
+      visual: `<div class="rv">${sicboGrid(chip(2))}${arrow()}${col(`<div class="rv-cup shake">${diceHtml([5, 2, 6], 30, 3)}</div>`, cap('3 dés dans le gobelet'))}</div>`,
     },
     {
       icon: '📈',

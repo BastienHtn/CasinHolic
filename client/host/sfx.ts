@@ -25,7 +25,26 @@ function ready() {
   return ctx && master && ctx.state === 'running' && !muted ? ctx : null;
 }
 
-function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; delay?: number; slideTo?: number; attack?: number } = {}) {
+/** Réverbération (réponse impulsionnelle synthétique : bruit qui décroît), créée à la demande. */
+let reverbIn: GainNode | null = null;
+function reverb(c: AudioContext) {
+  if (reverbIn) return reverbIn;
+  const len = Math.round(c.sampleRate * 1.8);
+  const ir = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  }
+  const conv = c.createConvolver();
+  conv.buffer = ir;
+  const wet = c.createGain();
+  wet.gain.value = 0.6;
+  reverbIn = c.createGain();
+  reverbIn.connect(conv).connect(wet).connect(master!);
+  return reverbIn;
+}
+
+function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; delay?: number; slideTo?: number; attack?: number; wet?: number } = {}) {
   const c = ready();
   if (!c) return;
   const t = c.currentTime + (opts.delay ?? 0);
@@ -38,6 +57,11 @@ function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: nu
   g.gain.linearRampToValueAtTime(opts.vol ?? 0.3, t + (opts.attack ?? 0.005));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(master!);
+  if (opts.wet) {
+    const w = c.createGain();
+    w.gain.value = opts.wet;
+    g.connect(w).connect(reverb(c));
+  }
   o.start(t);
   o.stop(t + dur + 0.05);
 }
@@ -146,12 +170,34 @@ export const sfx = {
     noise(0.06, { freq: 3000, vol: 0.5 });
     noise(0.1, { freq: 1500, vol: 0.4, delay: 0.08 });
   },
+  /** Sabot qui frappe la piste : choc grave + claquement sec (« clop »). */
   gallop(vol = 0.12) {
-    noise(0.06, { freq: 300, q: 1, vol, type: 'lowpass' });
+    const k = vol / 0.12;
+    tone(95 + Math.random() * 30, 0.09, { vol: 0.35 * k, slideTo: 50 });
+    noise(0.05, { freq: 1100 + Math.random() * 500, q: 2.5, vol: 0.4 * k });
+    noise(0.08, { freq: 350, q: 1, vol: 0.25 * k, type: 'lowpass' });
   },
   coin() {
     tone(1568, 0.12, { type: 'square', vol: 0.1 });
     tone(2093, 0.4, { type: 'square', vol: 0.1, delay: 0.08 });
+  },
+  /** Lancer de pièce : « ting » métallique aigu qui résonne pendant le vol (`flight` s), réverbéré. */
+  coinToss(flight = 2) {
+    // pichenette sur la pièce
+    noise(0.03, { freq: 6000, q: 3, vol: 0.3 });
+    // partiels inharmoniques d'un disque de métal
+    [3150, 4720, 6900, 8200].forEach((f, i) => tone(f, 1.4 - i * 0.2, { vol: 0.09 / (i + 1), wet: 1.2, attack: 0.002 }));
+    // la pièce qui tourne en l'air : petits reflets qui s'éloignent
+    const n = Math.round(flight * 7);
+    for (let i = 0; i < n; i++)
+      tone(3150 + (i % 2) * 1570, 0.12, { vol: 0.03 * (1 - i / n), delay: 0.15 + (i * flight * 0.85) / n, wet: 1.5 });
+  },
+  /** La pièce retombe au sol : choc sourd et petit tintement étouffé. */
+  coinLand() {
+    tone(120, 0.25, { vol: 0.7, slideTo: 45 });
+    noise(0.12, { freq: 900, q: 0.7, vol: 0.45, type: 'lowpass', slideTo: 200 });
+    tone(3150, 0.18, { vol: 0.05, delay: 0.02 });
+    tone(3150, 0.1, { vol: 0.03, delay: 0.16 });
   },
   fanfare() {
     const seq = [392, 523, 659, 784, 659, 784];

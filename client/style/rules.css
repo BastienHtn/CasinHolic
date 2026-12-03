@@ -28,7 +28,7 @@
 .rv-pay { display: grid; grid-template-columns: auto auto auto auto; gap: 14px 22px; align-items: center; }
 .rv-reels { background: #fffaf0; color: #111; border: 3px solid var(--gold); border-radius: 10px; padding: 6px 12px; font-size: 34px; letter-spacing: 4px; }
 .rv-reels.seven { font-family: var(--title); color: #e0233f; font-size: 32px; }
-.rv-pay b { font-family: var(--title); font-size: 26px; } .rv-pay b.g { color: #3fd68c; } .rv-pay b.r { color: #ff7a85; }
+.rv-pay b { font-family: var(--title); font-size: 26px; white-space: nowrap; } .rv-pay b.g { color: #3fd68c; } .rv-pay b.r { color: #ff7a85; }
 .rv-lever { position: relative; width: 60px; height: 140px; animation: pull 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
 .rv-lever .stick { position: absolute; left: 26px; bottom: 0; width: 8px; height: 110px; background: #ccc; border-radius: 4px; }
 .rv-lever .knob { position: absolute; left: 12px; top: 0; width: 36px; height: 36px; border-radius: 50%; background: #e63946; border: 3px solid #fff; }
@@ -83,6 +83,7 @@
 .rv-odds { display: grid; grid-template-columns: 1fr; gap: 4px; margin: 6px auto 0; text-align: left; }
 .rv-odds .o { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 3px 10px; border-radius: 8px; background: rgba(255,255,255,.07); }
 .rv-odds .o b { font-weight: 800; color: var(--gold); text-align: right; max-width: 62%; }
+.rv-odds .o b.nw { white-space: nowrap; flex-shrink: 0; max-width: none; }
 .i2-text:has(.rv-odds) { max-width: 1180px; }
 .i2-text .rv-odds { grid-template-columns: repeat(var(--c), 1fr); grid-template-rows: repeat(var(--r), auto); grid-auto-flow: column; column-gap: 16px; max-width: 1100px; font-size: .85em; }
 .rv-horses .hnum { font-size: 12px; margin-right: 2px; }
