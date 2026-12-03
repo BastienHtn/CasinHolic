@@ -1,6 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
@@ -21,6 +22,12 @@ if (existsSync(dist)) {
   app.use(express.static(dist));
   app.get('/play', (_req, res) => res.sendFile(resolve(dist, 'play/index.html')));
 }
+/**
+ * Version du front servi (empreinte de dist/index.html, qui référence les fichiers hachés).
+ * Envoyée à chaque connexion : un écran ouvert avant un déploiement se recharge tout seul en se reconnectant.
+ */
+const distIndex = resolve(dist, 'index.html');
+const BUILD = existsSync(distIndex) ? createHash('md5').update(readFileSync(distIndex)).digest('hex').slice(0, 10) : 'dev';
 
 // Musique d'ambiance de la TV : fichiers du dossier audio/, servis en streaming (requêtes partielles)
 // et mis en cache par le navigateur. /api/music en donne la liste (ajouter un fichier suffit).
@@ -70,6 +77,7 @@ function newCode() {
 }
 
 io.on('connection', (socket: Socket) => {
+  socket.emit('build', BUILD);
   let room: Room | null = null;
   let playerId: string | null = null;
   let isHost = false;

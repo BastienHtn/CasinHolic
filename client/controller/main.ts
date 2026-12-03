@@ -9,6 +9,7 @@ import { diceHtml, dieHtml } from '../shared/die.ts';
 import { applySoft } from '../shared/soft.ts';
 import { BILLS, BOTTLES, QUICK_PRIZE, billsTotal, bottle } from '../../shared/quick.ts';
 import { billHtml, bundleHtml, glassHtml } from '../shared/quick-html.ts';
+import { watchBuild } from '../shared/build.ts';
 
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const main = $('#main');
@@ -83,6 +84,7 @@ window.addEventListener('resize', fitPhone);
 window.visualViewport?.addEventListener('resize', fitPhone);
 
 const socket = io({ transports: ['websocket', 'polling'] });
+watchBuild(socket);
 const send = (type: string, data: any = {}) => socket.emit('player:action', { type, data });
 const tokenKey = () => `casinholic-token-${code}`;
 
@@ -740,6 +742,9 @@ function bindHold() {
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
+/** Cheval cité dans un texte : pastille du numéro (blanc, chiffre noir) + nom à sa couleur. */
+const horseTag = (h: number) => `<span class="hnum" style="--hc:${HORSES[h].color}">${h + 1}</span> <b style="color:${HORSES[h].color}">${HORSES[h].name}</b>`;
+
 function courseScreen(g: any): Screen {
   if (ui.courseRound !== g.round) {
     ui.courseRound = g.round;
@@ -752,21 +757,21 @@ function courseScreen(g: any): Screen {
       key: 'c-bet' + JSON.stringify([g.round, g.bet, g.locked, ui.horse, ui.horseAmount]),
       html: () => `${header(g, `Course ${g.round}/${g.rounds} — Choisis ton cheval`)}
         ${HORSES.map((h, i) => `<button class="horse ${selected === i ? 'on' : ''}" style="--hc:${h.color}" data-act="horse" data-h="${i}" ${g.locked ? 'disabled' : ''}>
-          <span class="num">${i + 1}</span><span class="nm">${h.name}<small>${g.probs ? `${Math.round(g.probs[i] * 100)} % de chances de gagner` : ''}</small></span><span class="odd ${g.odds[i] === 'culsec' ? 'cs' : ''}">${payoutLabel(g.odds[i])}</span></button>`).join('')}
-        ${g.locked ? `<div class="verdict">✔ ${g.fixed ? 'Pari' : `${amt} gorgée${amt > 1 ? 's' : ''}`} sur ${HORSES[g.bet.horse].name}</div>` : `${g.fixed ? '<p class="center muted" style="margin-top:12px">Mise fixe de 1 : gagné = la cote, perdu = 1 gorgée</p>' : `<div class="center muted" style="margin-top:12px">Mise</div>${amountPicker(amt, LIMITS.courseBet, 'horse-amount')}`}<button class="btn gold" data-act="course:lock" ${selected < 0 ? 'disabled' : ''}>Valider mon pari</button>`}`,
+          <span class="hnum">${i + 1}</span><span class="nm">${h.name}<small>${g.probs ? `${Math.round(g.probs[i] * 100)} % de chances de gagner` : ''}</small></span><span class="odd ${g.odds[i] === 'culsec' ? 'cs' : ''}">${payoutLabel(g.odds[i])}</span></button>`).join('')}
+        ${g.locked ? `<div class="verdict">✔ ${g.fixed ? 'Pari' : `${amt} gorgée${amt > 1 ? 's' : ''}`} sur ${horseTag(g.bet.horse)}</div>` : `${g.fixed ? '<p class="center muted" style="margin-top:12px">Mise fixe de 1 : gagné = la cote, perdu = 1 gorgée</p>' : `<div class="center muted" style="margin-top:12px">Mise</div>${amountPicker(amt, LIMITS.courseBet, 'horse-amount')}`}<button class="btn gold" data-act="course:lock" ${selected < 0 ? 'disabled' : ''}>Valider mon pari</button>`}`,
     };
   }
   if (g.phase === 'race')
     return {
       key: 'c-race' + g.round,
       html: () => `${header(g, `Course ${g.round}/${g.rounds}`)}<div class="center" style="margin-top:40px"><div class="big-emoji">🏇</div><div class="title">C’est parti !</div>
-        ${g.bet ? `<p>Ton cheval : <b style="color:${HORSES[g.bet.horse].color}">${HORSES[g.bet.horse].name}</b></p><p class="muted">Encourage-le, crie, regarde la télé !</p>` : ''}</div>`,
+        ${g.bet ? `<p>Ton cheval : ${horseTag(g.bet.horse)}</p><p class="muted">Encourage-le, crie, regarde la télé !</p>` : ''}</div>`,
     };
   const o = g.outcome;
   return {
     key: 'c-res' + g.round,
     html: () => `${header(g, `Course ${g.round}/${g.rounds}`)}<div class="center" style="margin-top:20px"><div class="big-emoji">🏁</div>
-      ${g.podium.map((h: number, i: number) => `<div style="font-size:${i ? 18 : 24}px;margin:4px 0">${['🥇', '🥈', '🥉'][i]} <b style="color:${HORSES[h].color}">${HORSES[h].name}</b></div>`).join('')}</div>
+      ${g.podium.map((h: number, i: number) => `<div style="font-size:${i ? 18 : 24}px;margin:4px 0">${['🥇', '🥈', '🥉'][i]} ${horseTag(h)}</div>`).join('')}</div>
       ${o ? (o.culsec ? '<div class="verdict w">🥃 CUL SEC à imposer !</div>' : o.give ? `<div class="verdict w">Tu distribues ${o.give} 🍺</div>` : `<div class="verdict l">Tu bois ${o.drink} 🍺</div>`) : ''}`,
   };
 }

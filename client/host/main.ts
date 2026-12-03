@@ -8,6 +8,7 @@ import { musicGain, pauseMusic, setMusicVolume, startMusic } from './music.ts';
 import { mountLogo } from '../shared/logo.ts';
 import { avatarHtml } from '../../shared/avatars.ts';
 import { rulesFor } from '../shared/rules.ts';
+import { watchBuild } from '../shared/build.ts';
 import { applySoft } from '../shared/soft.ts';
 import { H, W, esc, type Scene } from './scenes/base.ts';
 import { RouletteScene } from './scenes/roulette.ts';
@@ -41,6 +42,7 @@ gsap.ticker.lagSmoothing(0);
 
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const socket = io({ transports: ['websocket', 'polling'] });
+watchBuild(socket);
 
 let state: any = null;
 let ips: string[] = [];

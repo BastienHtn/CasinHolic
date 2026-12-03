@@ -21,7 +21,7 @@
 .rv-ball { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-family: var(--title); font-size: 38px; color: #fff; border: 5px solid #ffe17a; box-shadow: 0 0 24px rgba(255,225,122,.5); }
 .rv-ball.red { background: #c8102e; } .rv-ball.black { background: #161616; } .rv-ball.green { background: #0a8a3a; }
 .rv-ladder { align-items: flex-end; gap: 22px; }
-.rv-step { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; width: 190px; height: calc(70px + var(--h) * 45px); padding-top: 14px; border-radius: 16px 16px 4px 4px; background: linear-gradient(180deg, rgba(232,197,106,calc(var(--h) * .1)), rgba(0,0,0,.35)); border: 2px solid rgba(232,197,106,.5); }
+.rv-step { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; width: 190px; height: calc(70px + var(--h) * 40px); padding-top: 14px; border-radius: 16px 16px 4px 4px; background: linear-gradient(180deg, rgba(232,197,106,calc(var(--h) * .1)), rgba(0,0,0,.35)); border: 2px solid rgba(232,197,106,.5); }
 .rv-step b { font-family: var(--title); font-size: 34px; color: var(--gold); }
 .rv-step b.cs { color: #c77dff; font-size: 24px; }
 .rv-step small { color: var(--muted); font-size: 15px; text-align: center; }
@@ -73,3 +73,19 @@
 @keyframes pachifall { 0% { transform: translate(0,0); } 25% { transform: translate(-14px,40px); } 50% { transform: translate(8px,80px); } 75% { transform: translate(-6px,120px); } 100% { transform: translate(4px,160px); opacity: 0; } }
 .rv-tulip { font-size: 46px; } .rv-tulip.big { font-size: 74px; }
 .rv-slots { display: flex; gap: 4px; } .rv-pay .rv-slots { grid-column: span 3; justify-self: end; } .rv-slots i { font-style: normal; width: 34px; height: 40px; display: grid; place-items: center; border-radius: 6px; background: #1f6b4a; font-family: var(--title); font-size: 20px; } .rv-slots i.x { background: #111; color: #777; }
+
+/* Numéro de cheval : pastille ronde blanche, chiffre noir (≠ texte normal), liseré à la couleur du couloir */
+.hnum { display: inline-grid; place-items: center; flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; background: #fff; color: #111; font-family: var(--title); font-weight: 400; font-size: 1em; line-height: 1; border: 2px solid var(--hc, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.5); vertical-align: middle; font-style: normal; }
+
+/* Mini-tableau des issues (texte des règles) : libellé à gauche, valeur à droite, une ligne par issue */
+.rv-odds-in, .rv-odds-out { display: block; }
+.rv-odds-out { margin-top: 6px; font-size: .85em; opacity: .75; }
+.rv-odds { display: grid; grid-template-columns: 1fr; gap: 4px; margin: 6px auto 0; text-align: left; }
+.rv-odds .o { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 3px 10px; border-radius: 8px; background: rgba(255,255,255,.07); }
+.rv-odds .o b { font-weight: 800; color: var(--gold); text-align: right; max-width: 62%; }
+.i2-text:has(.rv-odds) { max-width: 1180px; }
+.i2-text .rv-odds { grid-template-columns: repeat(var(--c), 1fr); grid-template-rows: repeat(var(--r), auto); grid-auto-flow: column; column-gap: 16px; max-width: 1100px; font-size: .85em; }
+.rv-horses .hnum { font-size: 12px; margin-right: 2px; }
+.rv-horses b { float: right; }
+.i2-text .rv-odds .o { padding: 2px 10px; }
+.i2-text .rv-odds-out { margin-top: 4px; }

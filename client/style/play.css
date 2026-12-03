@@ -125,7 +125,7 @@ main { flex: 1; width: 100%; padding: 14px 14px calc(28px + env(safe-area-inset-
 /* course */
 .horse { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.06); margin-top: 8px; border: 3px solid transparent; border-left: 8px solid var(--hc); width: 100%; text-align: left; }
 .horse.on { border-color: var(--gold); background: rgba(255,207,77,.15); }
-.horse .num { font-family: var(--title); font-size: 22px; color: var(--hc); width: 28px; }
+.horse .hnum { font-size: 18px; }
 .horse .nm { flex: 1; font-weight: 800; font-size: 17px; }
 .horse .nm small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
 .horse .odd { font-family: var(--title); font-size: 18px; color: var(--gold); }
@@ -193,7 +193,8 @@ main { flex: 1; width: 100%; padding: 14px 14px calc(28px + env(safe-area-inset-
 .avcat .avatars .cz-av { width: 100% !important; height: auto !important; aspect-ratio: 1; }
 
 /* Sic Bo */
-.betbtn.sb { line-height: 1.15; }
+.betbtn.sb { line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.betbtn.sb small { margin-top: 0; }
 .betbtn.sb .muted { font-size: 11px; font-weight: 600; }
 .betgrid.sbt { grid-template-columns: repeat(7, 1fr); }
 .wait-anim.shake { animation: cupshake .3s ease-in-out infinite; }

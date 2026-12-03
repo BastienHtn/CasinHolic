@@ -84,7 +84,7 @@ export class CourseScene extends Scene {
       const dust = new Graphics().ellipse(-30, 30, 34, 8).fill({ color: '#000', alpha: 0.25 });
       // cheval dessiné en formes (pas d'emoji : certaines TV n'ont pas la police emoji)
       const horse = drawHorse(COATS[i % COATS.length], h.color);
-      const bib = new Graphics().circle(0, 0, 14).fill(h.color).stroke({ width: 3, color: '#fff' });
+      const bib = new Graphics().circle(0, 0, 14).fill('#ffffff').stroke({ width: 3, color: h.color });
       bib.position.set(-6, 2);
       const num = txt(String(i + 1), { fontFamily: TITLE_FONT, fontSize: 15, fill: '#111' });
       num.position.set(-6, 2);
@@ -180,7 +180,7 @@ export class CourseScene extends Scene {
       const o = g.odds[i];
       const pay = payoutLabel(o.payout);
       return `<div style="position:absolute;left:20px;top:${LANE_TOP + i * LANE_H + 6}px;width:300px;height:${LANE_H - 12}px;display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.45);border-radius:14px;border-left:6px solid ${h.color};padding:0 10px">
-        <div style="font-family:var(--title);font-size:26px;color:${h.color}">${i + 1}</div>
+        <span class="hnum" style="--hc:${h.color};font-size:22px">${i + 1}</span>
         <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h.name}</div>
         <div style="font-size:20px;line-height:1.1">${(bettors[i] ?? []).join(' ')}</div></div>
         <div style="font-family:var(--title);font-size:${o.payout === 'culsec' ? 15 : 24}px;color:${o.payout === 'culsec' ? '#c77dff' : '#ffcf4d'};text-align:right">${pay}<div style="font-size:11px;color:#9fb8a8;font-family:var(--text)">${Math.round(o.p * 100)} %</div></div>
@@ -192,7 +192,7 @@ export class CourseScene extends Scene {
     if (g.phase === 'result' && g.race) {
       podium = g.race.order
         .slice(0, 3)
-        .map((h: number, i: number) => `<span style="margin:0 14px">${['🥇', '🥈', '🥉'][i]} <b style="color:${HORSES[h].color}">${HORSES[h].name}</b></span>`)
+        .map((h: number, i: number) => `<span style="margin:0 14px">${['🥇', '🥈', '🥉'][i]} <span class="hnum" style="--hc:${HORSES[h].color}">${h + 1}</span> <b style="color:${HORSES[h].color}">${HORSES[h].name}</b></span>`)
         .join('');
       banner = '';
     }

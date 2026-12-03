@@ -21,13 +21,21 @@ const cell = (label: string, cls = '', extra = '') => `<span class="rv-cell ${cl
 const col = (...x: string[]) => `<div class="rv-col">${x.join('')}</div>`;
 const card = (r: string, su: string) => `<span class="rv-card ${su === '♥' || su === '♦' ? 'red' : ''} ${r === '?' ? 'back' : ''}">${r === '?' ? '' : r}<small>${su}</small></span>`;
 const big = (e: string) => `<div class="rv-big">${e}</div>`;
+/**
+ * Issues d'un jeu en mini-tableau : une ligne par issue, la valeur alignée à droite.
+ * Téléphone : une colonne ; TV : 2 colonnes (3 au-delà de 4 issues) pour ne pas allonger la diapo. `intro` = phrase avant le tableau.
+ */
+const odds = (intro: string, rows: [string, string][], outro = '') =>
+  `${intro ? `<span class="rv-odds-in">${intro}</span>` : ''}<span class="rv-odds" style="--c:${rows.length > 4 ? 3 : 2};--r:${Math.ceil(rows.length / (rows.length > 4 ? 3 : 2))}">${rows.map(([l, v]) => `<span class="o"><span>${l}</span><b>${v}</b></span>`).join('')}</span>${outro ? `<span class="rv-odds-out">${outro}</span>` : ''}`;
 const cap = (t: string) => `<div class="rv-cap">${t}</div>`;
 
 // ------------------------------------------------------------ étapes communes
 const rouletteGrid = (c: string) =>
   phone(`<div class="rv-grid">${cell('ROUGE', 'red', c)}${cell('NOIR', 'black')}${cell('PAIR')}${cell('17', 'black')}${cell('1re 12')}${cell('0', 'green')}</div><div class="rv-btn">Valider ✔</div>`);
 const sicboGrid = (c: string) => phone(`<div class="rv-grid">${cell('PETIT')}${cell('GRAND')}${cell('TOTAL 10', 'black', c)}${cell('TRIPLE', 'red')}</div><div class="rv-btn">Valider ✔</div>`);
-const horses = (amounts = '') => phone(`<div class="rv-horses"><span>1 Mojito ×1</span><span class="on">4 Petit Jaune ×3</span><span>6 Rosé ×4</span></div>${amounts}`);
+const hnum = (n: number, c: string) => `<i class="hnum" style="--hc:${c}">${n}</i>`;
+const horses = (soft: boolean, amounts = '') =>
+  phone(`<div class="rv-horses"><span>${hnum(1, '#3ddc97')} Mojito <b>${soft ? '×1' : '1 🍺'}</b></span><span class="on">${hnum(4, '#ffe66d')} Petit Jaune <b>${soft ? '×3' : '3 🍺'}</b></span><span>${hnum(6, '#ff8fab')} Rosé <b>${soft ? '×4' : '4 🍺'}</b></span></div>${amounts}`);
 
 /** Mode alcool : Roulette, Sic Bo et Course se jouent avec UN seul pari de 1 (gain = la cote, perdu = rien / 1 au cheval). */
 const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
@@ -41,7 +49,12 @@ const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
     {
       icon: '📈',
       title: 'Plus c’est risqué, plus tu distribues',
-      short: 'Rouge, noir, pair, impair… : 1 gorgée · une douzaine (12 numéros) : 2 · un sixain (6 numéros) : 4 · un numéro précis : CUL SEC + immunité 👑',
+      short: odds('Si ta case sort, tu distribues :', [
+        ['Rouge, noir, pair, impair, 1–18, 19–36', '1 🍺'],
+        ['Une douzaine ou une colonne (12 numéros)', '2 🍺'],
+        ['Un sixain (6 numéros)', '4 🍺'],
+        ['Un seul numéro', 'CUL SEC + 👑'],
+      ]),
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1">${cell('ROUGE', 'red')}<b>1 🍺</b><small>1 chance sur 2</small></div>
         <div class="rv-step" style="--h:2">${cell('2e 12')}<b>2 🍺</b><small>1 sur 3</small></div>
@@ -67,7 +80,13 @@ const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
     {
       icon: '📈',
       title: 'Plus c’est rare, plus tu distribues',
-      short: 'Petit (total 4 à 10), Grand (11 à 17), Pair, Impair : 1 gorgée (perdu si les 3 dés sont pareils) · un chiffre : 1 par dé qui le montre · un double : 4 · un total exact : 2 à 5 · triple, total 4 ou 17 : CUL SEC',
+      short: odds('Si ton pari sort, tu distribues :', [
+        ['Petit, Grand, Pair, Impair', '1 🍺'],
+        ['Un chiffre', '1 🍺 par dé'],
+        ['Un double (2 dés pareils)', '4 🍺'],
+        ['Un total exact', '2 à 5 🍺'],
+        ['Un triple, total 4 ou 17', 'CUL SEC'],
+      ], 'Petit = total 4 à 10, Grand = 11 à 17. Ces 4 paris sont perdus si les 3 dés sont pareils.'),
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1"><b>1 🍺</b><small>Petit · Grand<br>Pair · Impair</small></div>
         <div class="rv-step" style="--h:2"><b>1 🍺 / dé</b><small>un chiffre ${dieHtml(5, 26)}</small></div>
@@ -88,23 +107,27 @@ const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
       icon: '🏇',
       title: 'Choisis ton cheval',
       short: 'Sur ton écran, choisis un des 6 chevaux. Un seul cheval par course.',
-      visual: `<div class="rv">${horses()}${arrow()}${col(big('🏁'), cap('La course part quand<br>tout le monde a choisi'))}</div>`,
+      visual: `<div class="rv">${horses(false)}${arrow()}${col(big('🏁'), cap('La course part quand<br>tout le monde a choisi'))}</div>`,
     },
     {
       icon: '📊',
       title: 'Regarde la cote',
-      short: 'La cote (×1, ×2…) = les gorgées que tu distribues s’il gagne. Le favori rapporte 1, les outsiders 2 à 4, le gros outsider un CUL SEC.',
+      short: odds('À côté de chaque cheval : ce que tu distribues s’il gagne.', [
+        ['Les favoris', '1 🍺'],
+        ['Les outsiders', '2 à 4 🍺'],
+        ['Le tocard', 'CUL SEC'],
+      ]),
       visual: `<div class="rv rv-ladder">
-        <div class="rv-step" style="--h:1"><b>1 🍺</b><small>favori ×1</small></div>
-        <div class="rv-step" style="--h:2"><b>2 🍺</b><small>×2</small></div>
-        <div class="rv-step" style="--h:3"><b>4 🍺</b><small>outsider ×4</small></div>
+        <div class="rv-step" style="--h:1"><b>1 🍺</b><small>favori</small></div>
+        <div class="rv-step" style="--h:2"><b>2 🍺</b><small>bonne chance</small></div>
+        <div class="rv-step" style="--h:3"><b>4 🍺</b><small>outsider</small></div>
         <div class="rv-step" style="--h:4"><b class="cs">CUL SEC 🥃</b><small>le tocard</small></div></div>`,
     },
     {
       icon: '🥇',
       title: 'Ton cheval gagne ?',
-      short: 'Il gagne : tu DISTRIBUES sa cote. Il perd : tu bois 1 gorgée.',
-      visual: `<div class="rv">${col(cap('cheval ×3'), big('🐎'))}${arrow()}${col(win('1er :<br>tu DONNES 3 🍺'), lose('perdu :<br>tu bois 1 🍺'))}</div>`,
+      short: odds('', [['Ton cheval gagne', 'tu DISTRIBUES sa cote'], ['Il perd', 'tu bois 1 🍺']]),
+      visual: `<div class="rv">${col(cap('cheval à 3 🍺'), big('🐎'))}${arrow()}${col(win('1er :<br>tu DONNES 3 🍺'), lose('perdu :<br>tu bois 1 🍺'))}</div>`,
     },
   ],
 };
@@ -121,7 +144,12 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '📈',
       title: 'Plus c’est risqué, plus ça paie',
-      short: `Gain = ta mise × : 1 (rouge, noir, pair, impair…) · 2 (une douzaine) · 4 (un sixain, 6 numéros) · ${SOFT_CULSEC} (un numéro précis).`,
+      short: odds('Si ta case sort, tu gagnes ta mise × :', [
+        ['Rouge, noir, pair, impair, 1–18, 19–36', '×1'],
+        ['Une douzaine ou une colonne (12 numéros)', '×2'],
+        ['Un sixain (6 numéros)', '×4'],
+        ['Un seul numéro', `×${SOFT_CULSEC}`],
+      ]),
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1">${cell('ROUGE', 'red')}<b>×1</b><small>1 chance sur 2</small></div>
         <div class="rv-step" style="--h:2">${cell('2e 12')}<b>×2</b><small>1 sur 3</small></div>
@@ -155,7 +183,13 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💰',
       title: 'Remplis ta cagnotte',
-      short: '3 symboles pareils : +1 à +5 gorgées dans ta cagnotte (2 pareils : +1). 777 : tu voles la moitié de la cagnotte du 1er. 🍺🍺 : tu bois 1 · 💀💀💀 : CUL SEC.',
+      short: odds('Ce que donne ton tirage :', [
+        ['3 symboles pareils', '+1 à +5 en cagnotte'],
+        ['2 symboles pareils', '+1 en cagnotte'],
+        ['777', 'tu voles ½ cagnotte du 1er'],
+        ['🍺🍺 (2 ou 3 bières)', 'tu bois 1'],
+        ['💀💀💀', 'CUL SEC'],
+      ]),
       visual: `<div class="rv rv-pay">
         <div class="rv-reels">🍒🍒🍒</div><b class="g">+1</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3</b>
         <div class="rv-reels">💎💎💎</div><b class="g">+5</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
@@ -190,7 +224,11 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💥',
       title: 'Lâche avant que ça saute !',
-      short: `Tu lâches à temps : tu DISTRIBUES ta mise × le multiplicateur. Trop tard, le bouchon saute : tu BOIS ta mise. Bonus : le dernier à lâcher gagne +${LIMITS.daredevilBonus} 😎`,
+      short: odds('', [
+        ['Tu lâches à temps', 'tu DISTRIBUES mise × multiplicateur'],
+        ['Le bouchon saute avant', 'tu BOIS ta mise'],
+        ['Le dernier à lâcher', `+${LIMITS.daredevilBonus} en bonus 😎`],
+      ]),
       visual: `<div class="rv">${col('<div class="rv-mult small">Lâché à ×2.5</div>', win('mise 2 × 2.5 :<br>tu DONNES 5 🍺'))}${col(big('💥'), cap('POP !'))}${col('<div class="rv-mult small">Encore appuyé…</div>', lose('mise 2 :<br>tu BOIS 2 🍺'))}</div>`,
     },
   ],
@@ -199,12 +237,16 @@ export const RULES: Record<GameId, RuleStep[]> = {
       icon: '🏇',
       title: 'Choisis ton cheval',
       short: `Sur ton écran, mise 1 à ${LIMITS.courseBet} jetons sur un des 6 chevaux.`,
-      visual: `<div class="rv">${horses(`<div class="rv-amounts">${chip(1, '#555')}${chip(2)}${chip(3, '#555')}</div>`)}${arrow()}${col(big('🏁'), cap('La course part quand<br>tout le monde a parié'))}</div>`,
+      visual: `<div class="rv">${horses(true, `<div class="rv-amounts">${chip(1, '#555')}${chip(2)}${chip(3, '#555')}</div>`)}${arrow()}${col(big('🏁'), cap('La course part quand<br>tout le monde a parié'))}</div>`,
     },
     {
       icon: '📊',
       title: 'Regarde la cote',
-      short: `Gain = ta mise × la cote : favori ×1, outsiders ×2 à ×4, le gros outsider ×${SOFT_CULSEC}.`,
+      short: odds('Gain = ta mise × la cote du cheval :', [
+        ['Les favoris', '×1'],
+        ['Les outsiders', '×2 à ×4'],
+        ['Le tocard', `×${SOFT_CULSEC}`],
+      ]),
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1"><b>×1</b><small>favori</small></div>
         <div class="rv-step" style="--h:2"><b>×2</b><small>bonne chance</small></div>
@@ -234,7 +276,10 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🏦',
       title: 'Bats la banque',
-      short: 'La banque joue en dernier. Tu la bats : tu DISTRIBUES 1 gorgée. Égalité ou perdu : rien.',
+      short: odds('La banque joue en dernier.', [
+        ['Tu la bats', 'tu DISTRIBUES 1 🍺'],
+        ['Égalité ou perdu', 'rien'],
+      ]),
       visual: `<div class="rv">${col(`<div class="rv-hand">${card('9', '♣')}${card('8', '♥')}</div>`, cap('banque : 17'))}${arrow()}${col(cap('toi 19'), win('tu DONNES 1 🍺'))}${col(cap('toi 17'), '<div class="rv-tag">égalité :<br>rien</div>')}${col(cap('toi 15'), lose('perdu :<br>rien'))}</div>`,
     },
     {
@@ -255,7 +300,13 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '📈',
       title: 'Plus c’est rare, plus ça paie',
-      short: `Gain = ta mise × : 1 (Petit 4 à 10, Grand 11 à 17, Pair, Impair ; perdu si les 3 dés sont pareils) · 1 par dé (un chiffre) · 4 (un double) · 2 à 5 (un total exact) · ${SOFT_CULSEC} (triple, total 4 ou 17).`,
+      short: odds('Si ton pari sort, tu gagnes ta mise × :', [
+        ['Petit, Grand, Pair, Impair', '×1'],
+        ['Un chiffre', '×1 par dé'],
+        ['Un double (2 dés pareils)', '×4'],
+        ['Un total exact', '×2 à ×5'],
+        ['Un triple, total 4 ou 17', `×${SOFT_CULSEC}`],
+      ], 'Petit = total 4 à 10, Grand = 11 à 17. Ces 4 paris sont perdus si les 3 dés sont pareils.'),
       visual: `<div class="rv rv-ladder">
         <div class="rv-step" style="--h:1"><b>×1</b><small>Petit · Grand<br>Pair · Impair</small></div>
         <div class="rv-step" style="--h:2"><b>×1 / dé</b><small>un chiffre ${dieHtml(5, 26)}</small></div>
@@ -287,7 +338,12 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🌷',
       title: 'Vise les tulipes',
-      short: 'Grande tulipe : 15 pts · petites tulipes : 6 pts · cases du bas : 1 à 5 pts (trous noirs : 0).',
+      short: odds('', [
+        ['Grande tulipe', '15 pts'],
+        ['Petites tulipes', '6 pts'],
+        ['Cases du bas', '1 à 5 pts'],
+        ['Trous noirs', '0 pt'],
+      ]),
       visual: `<div class="rv rv-pay"><span class="rv-tulip big">🌷</span><b class="g">15 pts</b><span class="rv-tulip">🌷</span><b class="g">6 pts</b>
         <span class="rv-slots"><i>1</i><i>3</i><i class="x">0</i><i>5</i><i class="x">0</i><i>3</i><i>1</i></span><b>cases du bas</b></div>`,
     },
@@ -347,7 +403,13 @@ export const RULES: Record<GameId, RuleStep[]> = {
 const SOFT_STEPS: Partial<Record<GameId, Record<number, Partial<RuleStep>>>> = {
   slots: {
     1: {
-      short: '3 symboles pareils : +1 à +5 jetons dans ta cagnotte (2 pareils : +1). 777 : tu voles la moitié de la cagnotte du 1er. Chaque 🍺 : −1 · 💀💀💀 : −½ cagnotte.',
+      short: odds('Ce que donne ton tirage :', [
+        ['3 symboles pareils', '+1 à +5 en cagnotte'],
+        ['2 symboles pareils', '+1 en cagnotte'],
+        ['777', 'tu voles ½ cagnotte du 1er'],
+        ['Chaque 🍺', '−1'],
+        ['💀💀💀', '−½ cagnotte'],
+      ]),
       visual: `<div class="rv rv-pay">
         <div class="rv-reels">🍒🍒🍒</div><b class="g">+1</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3</b>
         <div class="rv-reels">💎💎💎</div><b class="g">+5</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
