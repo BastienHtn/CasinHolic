@@ -494,11 +494,34 @@ h1.gold, h2.gold, .board h1, .i2-head h1, .hud-title, .settings-card h2 {
 .seg button:active { transform: translateY(3px); box-shadow: none; }
 
 /* Accueil : les cartes de côté se tournent légèrement vers le centre, comme disposées autour de la table */
-.lobby-wrap { perspective: 2200px; }
-.lobby-wrap .join-card { transform: rotateY(9deg); transform-origin: right center; }
-.lobby-wrap .settings-card { transform: rotateY(-9deg); transform-origin: left center; }
+.lobby-wrap { perspective: 1600px; }
+/* plus l'inclinaison est forte, plus le bord extérieur grandit : on réduit un peu les cartes pour qu'elles ne touchent pas l'écran */
+.lobby-wrap .join-card { transform: rotateY(16deg) scale(.93); transform-origin: right center; }
+.lobby-wrap .settings-card { transform: rotateY(-16deg) scale(.88); transform-origin: left center; }
 html.narrow .lobby-wrap .join-card, html.narrow .lobby-wrap .settings-card { transform: none; }
 
 /* Qualité éco : on garde le relief, sans les ombres floues les plus larges */
 html.eco .panel { box-shadow: inset 0 1px 0 rgba(255,244,201,.35), 0 3px 0 #6b4a10, 0 9px 0 #2c1d05; }
 html.eco .hud-box { box-shadow: inset 0 1px 0 rgba(255,244,201,.3), 0 2px 0 #6b4a10, 0 6px 0 #2c1d05; }
+
+/* Barre du haut en relief : fronton de velours, bandeau doré biseauté, boutons à enfoncer */
+#topbar {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,0) 35%, rgba(0,0,0,0) 65%, rgba(0,0,0,.35)),
+    linear-gradient(180deg, #6a0c20, #36050f);
+  border-bottom: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255,220,200,.25),
+    0 2px 0 #fff0b8, 0 4px 0 #e8c56a, 0 6px 0 #a87b23, 0 8px 0 #5a3e0c,
+    0 12px 6px rgba(0,0,0,.45), 0 22px 30px rgba(0,0,0,.4);
+}
+#topbar::after { bottom: -20px; }
+.icon-btn {
+  background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.04));
+  border: 1px solid rgba(255,255,255,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 3px 0 #22030a, 0 5px 6px rgba(0,0,0,.45);
+  transition: transform .08s, box-shadow .08s;
+}
+.icon-btn:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 0 0 #22030a; }
+#room-chip { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 3px 0 #6b4a0e, 0 5px 0 #3e2a06, 0 8px 8px rgba(0,0,0,.5); text-shadow: 0 1px 0 rgba(255,255,255,.45); }
+html.eco #topbar { box-shadow: inset 0 1px 0 rgba(255,220,200,.25), 0 2px 0 #fff0b8, 0 4px 0 #e8c56a, 0 6px 0 #a87b23, 0 8px 0 #5a3e0c; }
