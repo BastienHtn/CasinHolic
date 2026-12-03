@@ -207,7 +207,9 @@ export class BlackjackGame implements Game {
       const o = { give: 0, drink: 0, result };
       if (result === 'win') o.give = this.room.win(p, h.bet * BJ_PAY.win);
       if (result === 'blackjack') o.give = this.room.win(p, h.bet * BJ_PAY.blackjack);
-      if (result === 'lose' || result === 'bust') o.drink = this.room.lose(p, h.bet);
+      // battu par la banque : rien à boire ; sauté (une carte de trop) : 1 gorgée forfaitaire
+      if (result === 'lose') o.drink = this.room.loseBet(p, h.bet);
+      if (result === 'bust') o.drink = this.room.loseBet(p, h.bet, 1);
       this.outcome[h.pid] = o;
       this.room.fx(p, o.give ? 'win' : o.drink ? 'lose' : 'buzz');
     }

@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { SYMBOLS, SYMBOL_IDS, type SymbolId } from '../../../shared/game-data.ts';
 import { sfx } from '../sfx.ts';
 import { EMOJI_FONT, Scene, TITLE_FONT, avatarHtml, txt, type Ctx } from './base.ts';
+import { isSoft } from '../../shared/soft.ts';
 
 const ROW = 130;
 const MID_Y = 435;
@@ -318,7 +319,8 @@ export class SlotsScene extends Scene {
         .map(([id]) => {
           const p = this.ctx.player(id);
           const ok = g.voteResults[id];
-          return p ? `<span title="${p.name}" style="${ok === false ? 'opacity:.35' : ''}">${avatarHtml(p.avatar, p.color, 30)}${ok === true ? '✅' : ''}</span>` : '';
+          const st = g.streak?.[id] ?? 0;
+          return p ? `<span title="${p.name}" style="${ok === false ? 'opacity:.35' : ''}">${avatarHtml(p.avatar, p.color, 30)}${ok === true ? '✅' : ''}${st ? `<small style="color:#ffcf4d">🔮${st}</small>` : ''}</span>` : '';
         })
         .join('');
     const ranking = [...g.order]
@@ -339,6 +341,13 @@ export class SlotsScene extends Scene {
     if (g.phase === 'double') status = 'Quitte ou double…';
     if (g.phase === 'final') status = 'Fin des tours !';
     const result = g.result && g.phase !== 'turn' ? g.result.label : g.phase === 'final' ? 'Place à la Grande Distribution…' : '';
+    // verdict lisible de loin pour les parieurs : GAGNÉ : +n / PERDU : n à boire
+    const r = g.result && g.phase !== 'turn' ? g.result : null;
+    const verdict = !r
+      ? ''
+      : r.gain > 0
+        ? `<div style="font-size:46px;color:#2ee88a;line-height:1.1">GAGNÉ : +${r.gain} 🍺</div>`
+        : `<div style="font-size:46px;color:#ff7a85;line-height:1.1">PERDU : ${r.culsec ? 'CUL SEC 🥃' : r.drink ? `${r.drink} 🍺 à boire` : '0'}</div>`;
     this.hud.innerHTML = `
       <div class="hud-box" style="left:30px;top:40px;width:400px;text-align:center">
         <div class="hud-sub">TOUR ${Math.min(g.round, g.rounds)} / ${g.rounds}</div>
@@ -349,10 +358,10 @@ export class SlotsScene extends Scene {
       <div class="hud-box" style="left:30px;top:420px;width:400px">
         <div class="hud-sub" style="margin-bottom:8px">Les autres parient sur le tirage :</div>
         <div style="display:flex;gap:12px">
-          <div style="flex:1"><b style="color:#2ee88a">👍 Il gagne</b><div class="vote-col">${voters('win')}</div></div>
-          <div style="flex:1"><b style="color:#ff7a85">👎 Il perd</b><div class="vote-col">${voters('lose')}</div></div>
+          <div style="flex:1"><b style="color:#2ee88a">👍 Gagné</b><div class="vote-col">${voters('win')}</div></div>
+          <div style="flex:1"><b style="color:#ff7a85">👎 Perdu</b><div class="vote-col">${voters('lose')}</div></div>
         </div>
-        <div class="hud-sub" style="font-size:14px;margin-top:8px">Mauvais pari = 1 gorgée</div>
+        <div class="hud-sub" style="font-size:14px;margin-top:8px">Pour l’honneur : rien à boire si tu te trompes.<br>🔮 3 bons pronos d’affilée = 1 gorgée à distribuer</div>
       </div>
       <div class="hud-box" style="left:1215px;top:40px;width:360px">
         <div class="hud-title" style="font-size:22px;margin-bottom:8px">CAGNOTTES</div>
@@ -365,9 +374,9 @@ export class SlotsScene extends Scene {
           <div class="pt-row"><span>2 identiques</span><b>+1</b></div></div>
         <div class="pt-sec jack"><div class="pt-h">⭐ JACKPOT</div><div class="pt-row"><span class="seven">777</span><b>vole ½ cagnotte du leader</b></div></div>
         <div class="pt-sec lose"><div class="pt-h">❌ PERTES</div>
-          <div class="pt-row"><span>🍺</span><b>bois 1 par 🍺, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>bois ½ cagnotte</b></div></div>
+          ${isSoft() ? '<div class="pt-row"><span>🍺</span><b>−1 par 🍺, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>−½ cagnotte</b></div>' : '<div class="pt-row"><span>🍺🍺</span><b>bois 1, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>CUL SEC 🥃</b></div>'}</div>
       </div>
-      <div style="position:absolute;left:500px;top:690px;width:600px;text-align:center;font-family:var(--title);font-size:${result.length > 40 ? 24 : 32}px;color:#ffcf4d;padding:0 16px">${esc(result)}</div>`;
+      <div style="position:absolute;left:500px;top:690px;width:600px;text-align:center;font-family:var(--title);font-size:${result.length > 40 ? 24 : 32}px;color:#ffcf4d;padding:0 16px">${verdict}${esc(result)}</div>`;
   }
 
   tick(dt: number) {

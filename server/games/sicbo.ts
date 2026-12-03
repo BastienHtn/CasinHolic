@@ -98,11 +98,12 @@ export class SicBoGame implements Game {
           o.culsec += this.room.winCulSec(p);
           o.details.push({ key: b.key, amount: b.amount, win: true, value: 0 });
         } else if (pay > 0) {
-          const v = this.room.win(p, b.amount * pay);
+          // mode alcool : le gagnant distribue la moitié de son gain (arrondie au supérieur)
+          const v = this.room.win(p, this.room.soft ? b.amount * pay : Math.ceil((b.amount * pay) / 2));
           o.give += v;
           o.details.push({ key: b.key, amount: b.amount, win: true, value: v });
         } else {
-          const v = this.room.lose(p, b.amount);
+          const v = this.room.loseBet(p, b.amount);
           o.drink += v;
           o.details.push({ key: b.key, amount: b.amount, win: false, value: v });
         }

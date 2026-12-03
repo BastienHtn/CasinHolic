@@ -6,6 +6,7 @@ import { SlotsScene } from '../scenes/slots.ts';
 import type { Ctx } from '../scenes/base.ts';
 import { canvasTexture, casinoLights, disposeTree, drawGlyph, makeView, mat, mesh, Shards } from './kit.ts';
 import { Stage3D, type View3D } from './stage3d.ts';
+import { isSoft } from '../../shared/soft.ts';
 
 const ROW = 130; // hauteur d'une ligne de la 2D (offset des rouleaux en pixels)
 const N = 10; // facettes par rouleau
@@ -280,7 +281,7 @@ export class Slots3DScene extends SlotsScene {
       c.fillText('TABLE DES GAINS', 512, 40);
       const rows: [string, string, string][] = [
         ['🍒🍒🍒', '+1', '#3fd68c'], ['🍋🍋🍋', '+2', '#3fd68c'], ['🔔🔔🔔', '+3', '#3fd68c'], ['💎💎💎', '+5', '#3fd68c'],
-        ['7 7 7', 'JACKPOT', '#ffd23a'], ['🍺', 'bois 1', '#ff7a85'], ['💀💀💀', 'bois ½', '#ff7a85'], ['paire', '+1', '#3fd68c'],
+        ['7 7 7', 'JACKPOT', '#ffd23a'], isSoft() ? ['🍺', '−1', '#ff7a85'] : ['🍺🍺', 'bois 1', '#ff7a85'], ['💀💀💀', isSoft() ? '−½' : 'CUL SEC', '#ff7a85'], ['paire', '+1', '#3fd68c'],
       ];
       rows.forEach(([sym, val, col], i) => {
         const x = i < 4 ? 70 : 560;
@@ -508,7 +509,8 @@ export class Slots3DScene extends SlotsScene {
   private placeResult() {
     if (!this.resEl?.isConnected) return;
     const p = Stage3D.project(this.view3d, new THREE.Vector3(0, PANEL_Y, 1.17));
-    this.resEl.style.top = `${Math.round(p.y - 22)}px`;
+    this.resEl.style.top = `${Math.round(p.y)}px`;
+    this.resEl.style.transform = "translateY(-50%)";
     this.resEl.style.left = `${Math.round(p.x - 300)}px`;
   }
 

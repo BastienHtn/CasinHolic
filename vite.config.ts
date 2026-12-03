@@ -41,7 +41,7 @@ export default defineConfig({
   publicDir: false,
   server: {
     port: 5173,
-    proxy: { '/socket.io': { target: 'http://localhost:3001', ws: true }, '/avatar': 'http://localhost:3001', '/api': 'http://localhost:3001' },
+    proxy: { '/socket.io': { target: 'http://localhost:3001', ws: true }, '/avatar': 'http://localhost:3001', '/api': 'http://localhost:3001', '/audio': 'http://localhost:3001' },
     fs: { allow: ['..'] },
   },
   build: {

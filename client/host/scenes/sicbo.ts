@@ -1,5 +1,4 @@
 import { Container, Graphics } from 'pixi.js';
-import { payoutLabel } from '../../../shared/game-data.ts';
 import { ROLL, SICBO_BETS, diceTotal, isTriple, sicboPay } from '../../../shared/sicbo.ts';
 import { diceHtml, dieHtml } from '../../shared/die.ts';
 import { sfx } from '../sfx.ts';
@@ -285,19 +284,18 @@ export class SicBoScene extends Scene {
       (byPlayer[b.pid] ??= []).push({ key: b.key, amount: b.amount });
     }
     const cell = (key: string, label: string, cls = '') => {
-      const info = SICBO_BETS[key];
       const won = showWin && sicboPay(key, g.dice) !== 0;
-      return `<div class="sb-cell ${cls} ${won ? 'win' : showWin ? 'dim' : ''}"><div class="lb">${label}</div><div class="py">${payoutLabel(info.payout)}${key[0] === 'c' ? '/dé' : ''}</div><div class="bt">${(bettors[key] ?? []).join('')}</div>${totals[key] ? `<span class="sb-tot">${totals[key]}</span>` : ''}</div>`;
+      return `<div class="sb-cell ${cls} ${won ? 'win' : showWin ? 'dim' : ''}"><div class="lb">${label}</div><div class="bt">${(bettors[key] ?? []).join('')}</div>${totals[key] ? `<span class="sb-tot">${totals[key]}</span>` : ''}</div>`;
     };
     const board = `<div class="sb-board">
-      <div class="sb-row r3">${cell('petit', 'PETIT<small>4 – 10</small>', 'big')}${cell('triple', `TRIPLE<small>${diceHtml([6, 6, 6], 16, 2)}</small>`, 'big red')}${cell('grand', 'GRAND<small>11 – 17</small>', 'big')}</div>
+      <div class="sb-row r3">${cell('petit', 'PETIT', 'big')}${cell('triple', diceHtml([6, 6, 6], 36, 5), 'big red')}${cell('grand', 'GRAND', 'big')}</div>
       <div class="sb-row r2">${cell('pair', 'PAIR')}${cell('impair', 'IMPAIR')}</div>
       <div class="sb-sub">Doubles</div>
-      <div class="sb-row r6">${[1, 2, 3, 4, 5, 6].map((n) => cell('d' + n, diceHtml([n, n], 18, 2))).join('')}</div>
+      <div class="sb-row r6">${[1, 2, 3, 4, 5, 6].map((n) => cell('d' + n, diceHtml([n, n], 38, 4))).join('')}</div>
       <div class="sb-sub">Totaux</div>
       <div class="sb-row r7">${Array.from({ length: 14 }, (_, i) => i + 4).map((t) => cell('t' + t, String(t), t === 4 || t === 17 ? 'red' : '')).join('')}</div>
       <div class="sb-sub">Chiffres</div>
-      <div class="sb-row r6">${[1, 2, 3, 4, 5, 6].map((n) => cell('c' + n, dieHtml(n, 26))).join('')}</div>
+      <div class="sb-row r6">${[1, 2, 3, 4, 5, 6].map((n) => cell('c' + n, dieHtml(n, 58))).join('')}</div>
     </div>`;
     let banner = `LANCER ${g.round} / ${g.rounds} — Faites vos jeux !`;
     let sub = `${g.locked.length} / ${s.players.filter((p: any) => p.connected).length} joueurs ont validé`;
@@ -314,7 +312,7 @@ export class SicBoScene extends Scene {
     const outcomes =
       g.phase === 'result' && this.revealed
         ? Object.entries(g.outcomes ?? {})
-            .map(([id, o]: [string, any]) => `<span style="margin:0 8px">${this.playerTag(id)} ${[o.culsec ? '<b class="outcome w">🥃 CUL SEC</b>' : '', o.give ? `<b class="outcome w">donne ${o.give}</b>` : '', o.drink ? `<b class="outcome l">boit ${o.drink}</b>` : ''].filter(Boolean).join(' · ')}</span>`)
+            .map(([id, o]: [string, any]) => `<span style="margin:0 8px">${this.playerTag(id)} ${[o.culsec ? '<b class="outcome w">🥃 CUL SEC</b>' : '', o.give ? `<b class="outcome w">donne ${o.give}</b>` : '', o.drink ? `<b class="outcome l">boit ${o.drink}</b>` : ''].filter(Boolean).join(' · ') || '<b class="outcome l">perdu</b>'}</span>`)
             .join('')
         : '';
     this.hud.innerHTML = `

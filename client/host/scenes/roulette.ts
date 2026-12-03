@@ -340,6 +340,7 @@ export class RouletteScene extends Scene {
           if (o.give) parts.push(`<span class="outcome w">donne ${o.give}</span>`);
           if (o.culsec) parts.push(`<span class="outcome w">🥃 CUL SEC à imposer</span>`);
           if (o.drink) parts.push(`<span class="outcome l">boit ${o.drink}</span>`);
+          if (!parts.length && o.details.some((d: any) => d.status === 'lose')) parts.push(`<span class="outcome l">perdu</span>`);
           if (o.details.some((d: any) => d.status === 'prison')) parts.push(`<span class="outcome">🔒 en prison</span>`);
           if (o.details.some((d: any) => d.status === 'refund')) parts.push(`<span class="outcome">libéré</span>`);
           right = `<span style="margin-left:auto;display:flex;gap:10px">${parts.join('')}</span>`;

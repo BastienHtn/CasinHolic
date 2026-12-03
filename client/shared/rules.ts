@@ -31,10 +31,10 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🎯',
       title: 'La bille décide',
-      short: 'Ta case sort : tu DISTRIBUES ta mise × le gain. Sinon : tu BOIS ta mise.',
+      short: 'Ta case sort : tu DISTRIBUES ta mise × le gain. Sinon : mise perdue, rien à boire.',
       visual: `<div class="rv">${col(cell('ROUGE', 'red', chip(2)), `<div class="rv-cap">2 gorgées sur Rouge</div>`)}${arrow()}
         ${col(`<div class="rv-ball red">14</div>`, win('Rouge sort :<br>tu DONNES 2 🍺'))}
-        ${col(`<div class="rv-ball black">8</div>`, lose('Noir sort :<br>tu BOIS 2 🍺'))}</div>`,
+        ${col(`<div class="rv-ball black">8</div>`, lose('Noir sort :<br>mise perdue, rien à boire'))}</div>`,
     },
     {
       icon: '📈',
@@ -49,10 +49,10 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🔒',
       title: 'Attention au zéro',
-      short: 'Si le 0 sort, tes chances simples (rouge, pair…) vont en prison : rejouées au tour suivant, gagné = remboursé, perdu = tu bois.',
+      short: 'Si le 0 sort, tes chances simples (rouge, pair…) vont en prison : rejouées au tour suivant, gagné = remboursé, perdu = tu bois 1 gorgée (peu importe la mise).',
       visual: `<div class="rv">${col(`<div class="rv-ball green">0</div>`, '<div class="rv-cap">Le zéro sort…</div>')}${arrow()}
         ${col(cell('ROUGE', 'red', chip('🔒', '#555')), '<div class="rv-cap">ta mise part en prison</div>')}${arrow('tour suivant')}
-        ${col(win('Rouge : libéré,<br>rien à boire'), lose('Sinon :<br>tu bois ta mise'))}</div>`,
+        ${col(win('Rouge : libéré,<br>rien à boire'), lose('Sinon :<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
     },
   ],
   slots: [
@@ -65,17 +65,17 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💰',
       title: 'Remplis ta cagnotte',
-      short: '🍒🍒🍒 +1 · 🍋🍋🍋 +2 · 🔔🔔🔔 +3 · 💎💎💎 +5 · paire +1 · 777 = JACKPOT (vole ½ cagnotte du leader). 🍺 = tu bois 1 tout de suite · 💀💀💀 = tu bois ½ cagnotte.',
+      short: '🍒🍒🍒 +1 · 🍋🍋🍋 +2 · 🔔🔔🔔 +3 · 💎💎💎 +5 · paire +1 · 777 = JACKPOT (vole ½ cagnotte du leader). 🍺🍺 (2 ou 3 bières) = tu bois 1 tout de suite · 💀💀💀 = CUL SEC.',
       visual: `<div class="rv rv-pay">
         <div class="rv-reels">🍒🍒🍒</div><b class="g">+1</b><div class="rv-reels">🔔🔔🔔</div><b class="g">+3</b>
         <div class="rv-reels">💎💎💎</div><b class="g">+5</b><div class="rv-reels seven">777</div><b class="g">JACKPOT</b>
-        <div class="rv-reels">🍺 ✗ ✗</div><b class="r">bois 1</b><div class="rv-reels">💀💀💀</div><b class="r">bois ½</b></div>`,
+        <div class="rv-reels">🍺🍺 ✗</div><b class="r">bois 1</b><div class="rv-reels">💀💀💀</div><b class="r">CUL SEC</b></div>`,
     },
     {
       icon: '👍',
       title: 'Les autres parient',
-      short: 'Pendant le tour d’un joueur, les autres votent 👍 il gagne / 👎 il perd : le levier reste bloqué tant que tout le monde n’a pas voté. Mauvais pari = 1 gorgée.',
-      visual: `<div class="rv">${phone('<div class="rv-vote"><span class="up">👍</span><span class="down">👎</span></div>')}${arrow()}${col(win('Bon pari :<br>rien à boire'), lose('Mauvais pari :<br>tu bois 1 🍺'))}</div>`,
+      short: 'Pendant le tour d’un joueur, les autres votent 👍 gagné / 👎 perdu : le levier reste bloqué tant que tout le monde n’a pas voté. Pour l’honneur : rien à boire si tu te trompes. 🔮 3 bons pronos d’affilée = 1 gorgée à distribuer.',
+      visual: `<div class="rv">${phone('<div class="rv-vote"><span class="up">👍</span><span class="down">👎</span></div>')}${arrow()}${col(win('3 bons d’affilée :<br>+1 à distribuer'), lose('Mauvais pari :<br>rien à boire'))}</div>`,
     },
     {
       icon: '🎲',
@@ -100,8 +100,8 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '💥',
       title: 'Lâche avant que ça saute !',
-      short: 'Tu lâches à temps : tu DISTRIBUES mise × multiplicateur. Le bouchon saute avant : tu BOIS ta mise.',
-      visual: `<div class="rv">${col('<div class="rv-mult small">Lâché à ×2.5</div>', win('mise 2 × 2.5 :<br>tu DONNES 5 🍺'))}${col(big('💥'), '<div class="rv-cap">POP !</div>')}${col('<div class="rv-mult small">Encore appuyé…</div>', lose('trop tard :<br>tu BOIS 2 🍺'))}</div>`,
+      short: 'Tu lâches à temps : tu DISTRIBUES mise × multiplicateur. Le bouchon saute avant : tu bois 1 gorgée (peu importe la mise).',
+      visual: `<div class="rv">${col('<div class="rv-mult small">Lâché à ×2.5</div>', win('mise 2 × 2.5 :<br>tu DONNES 5 🍺'))}${col(big('💥'), '<div class="rv-cap">POP !</div>')}${col('<div class="rv-mult small">Encore appuyé…</div>', lose('trop tard :<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
     },
     {
       icon: '😎',
@@ -130,8 +130,8 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🥇',
       title: 'Ton cheval gagne ?',
-      short: 'Il gagne : tu DISTRIBUES mise × cote. Il perd : tu BOIS ta mise.',
-      visual: `<div class="rv">${col('<div class="rv-cap">2 gorgées sur un cheval ×3</div>', big('🐎'))}${arrow()}${col(win('1er :<br>tu DONNES 6 🍺'), lose('perdu :<br>tu BOIS 2 🍺'))}</div>`,
+      short: 'Ton cheval gagne : tu DISTRIBUES mise × cote. Il perd : tu bois 1 gorgée (peu importe la mise).',
+      visual: `<div class="rv">${col('<div class="rv-cap">2 gorgées sur un cheval ×3</div>', big('🐎'))}${arrow()}${col(win('1er :<br>tu DONNES 6 🍺'), lose('perdu :<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
     },
   ],
   blackjack: [
@@ -144,14 +144,14 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🃏',
       title: 'Carte ou Stop ?',
-      short: 'Chacun son tour sur ton tél : CARTE pour piocher, STOP pour garder ta main. Au-dessus de 21, tu sautes et tu bois ta mise.',
-      visual: `<div class="rv">${phone('<div class="rv-bjbtns"><span class="hit">CARTE</span><span class="stand">STOP</span></div>')}${arrow()}${col(`<div class="rv-hand">${card('10', '♠')}${card('6', '♥')}${card('4', '♦')}</div>`, win('20 : bien joué'))}${col(`<div class="rv-hand">${card('K', '♣')}${card('5', '♦')}${card('9', '♠')}</div>`, lose('24 : sauté,<br>tu BOIS ta mise'))}</div>`,
+      short: 'Chacun son tour sur ton tél : CARTE pour piocher, STOP pour garder ta main. Au-dessus de 21, tu sautes : tu bois 1 gorgée (peu importe la mise).',
+      visual: `<div class="rv">${phone('<div class="rv-bjbtns"><span class="hit">CARTE</span><span class="stand">STOP</span></div>')}${arrow()}${col(`<div class="rv-hand">${card('10', '♠')}${card('6', '♥')}${card('4', '♦')}</div>`, win('20 : bien joué'))}${col(`<div class="rv-hand">${card('K', '♣')}${card('5', '♦')}${card('9', '♠')}</div>`, lose('24 : sauté,<br>tu bois 1 🍺 (peu importe la mise)'))}</div>`,
     },
     {
       icon: '🏦',
       title: 'La banque joue en dernier',
-      short: 'Elle retourne sa carte et tire jusqu’à 17. Plus proche de 21 qu’elle (ou si elle saute) : tu DISTRIBUES ta mise. Égalité : rien. Sinon : tu BOIS ta mise.',
-      visual: `<div class="rv">${col(`<div class="rv-hand">${card('9', '♣')}${card('8', '♥')}</div>`, '<div class="rv-cap">banque : 17</div>')}${arrow()}${col('<div class="rv-cap">toi 19</div>', win('tu DONNES<br>ta mise'))}${col('<div class="rv-cap">toi 17</div>', '<div class="rv-tag">égalité :<br>rien</div>')}${col('<div class="rv-cap">toi 15</div>', lose('tu BOIS<br>ta mise'))}</div>`,
+      short: 'Elle retourne sa carte et tire jusqu’à 17. Plus proche de 21 qu’elle (ou si elle saute) : tu DISTRIBUES ta mise. Égalité : rien. Battu par la banque : mise perdue, rien à boire.',
+      visual: `<div class="rv">${col(`<div class="rv-hand">${card('9', '♣')}${card('8', '♥')}</div>`, '<div class="rv-cap">banque : 17</div>')}${arrow()}${col('<div class="rv-cap">toi 19</div>', win('tu DONNES<br>ta mise'))}${col('<div class="rv-cap">toi 17</div>', '<div class="rv-tag">égalité :<br>rien</div>')}${col('<div class="rv-cap">toi 15</div>', lose('mise perdue, rien à boire'))}</div>`,
     },
     {
       icon: '⭐',
@@ -187,10 +187,10 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '🎯',
       title: 'Gagné ou bu',
-      short: 'Ton pari sort : tu DISTRIBUES ta mise × le gain. Sinon : tu BOIS ta mise.',
+      short: 'Ton pari sort : tu DISTRIBUES la MOITIÉ de ta mise × le gain (arrondie au-dessus). Sinon : mise perdue, rien à boire.',
       visual: `<div class="rv">${col(cell('GRAND', '', chip(2)), '<div class="rv-cap">2 gorgées sur Grand</div>')}${arrow()}
-        ${col(diceHtml([6, 3, 5], 46, 6), win('14 : tu DONNES 2 🍺'))}
-        ${col(diceHtml([1, 2, 4], 46, 6), lose('7 : tu BOIS 2 🍺'))}</div>`,
+        ${col(diceHtml([6, 3, 5], 46, 6), win('14 : 2 × 1 = 2,<br>tu DONNES 1 🍺'))}
+        ${col(diceHtml([1, 2, 4], 46, 6), lose('7 : mise perdue,<br>rien à boire'))}</div>`,
     },
   ],
   pachinko: [
@@ -215,12 +215,12 @@ export const RULES: Record<GameId, RuleStep[]> = {
     },
     {
       icon: '🏆',
-      title: 'Le podium distribue',
-      short: 'Après le tour de tout le monde : le 1er DISTRIBUE 3 gorgées, le 2e 2 gorgées, le 3e 1 gorgée.',
+      title: 'Le meilleur distribue',
+      short: 'Après le tour de tout le monde : le meilleur score DISTRIBUE 3 gorgées. Les autres : rien.',
       visual: `<div class="rv rv-ladder">
-        <div class="rv-step" style="--h:2"><b>🥈</b><small>donne 2 🍺</small></div>
+        <div class="rv-step" style="--h:1"><b>2e</b><small>rien</small></div>
         <div class="rv-step" style="--h:4"><b>🥇</b><small>donne 3 🍺</small></div>
-        <div class="rv-step" style="--h:1"><b>🥉</b><small>donne 1 🍺</small></div></div>`,
+        <div class="rv-step" style="--h:1"><b>3e</b><small>rien</small></div></div>`,
     },
   ],
   guichet: [
@@ -239,7 +239,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '⚡',
       title: 'Le plus rapide gagne',
-      short: `Le premier à poser la somme exacte DISTRIBUE ${QUICK_PRIZE} gorgées. Les autres : rien du tout.`,
+      short: `Le premier à poser la somme exacte DISTRIBUE ${QUICK_PRIZE} gorgée. Les autres : rien du tout.`,
       visual: `<div class="rv">${col('<div class="rv-cap">1er · 2,4 s</div>', win(`tu DONNES ${QUICK_PRIZE} 🍺`))}${col('<div class="rv-cap">les autres</div>', '<div class="rv-tag">rien</div>')}</div>`,
     },
   ],
@@ -259,7 +259,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '⚡',
       title: 'Le premier servi gagne',
-      short: `Le premier cocktail parfait DISTRIBUE ${QUICK_PRIZE} gorgées. Les autres : rien. Les cocktails s’allongent au fil des manches.`,
+      short: `Le premier cocktail parfait DISTRIBUE ${QUICK_PRIZE} gorgée. Les autres : rien. Les cocktails s’allongent au fil des manches.`,
       visual: `<div class="rv">${col(glassHtml(['coca', 'vodka', 'whisky', 'rhum'], 4, 60), win(`1er : tu DONNES ${QUICK_PRIZE} 🍺`))}${col('<div class="rv-cap">les autres</div>', '<div class="rv-tag">rien</div>')}</div>`,
     },
   ],

@@ -117,7 +117,7 @@ export abstract class QuickScene extends Scene {
     if (g.phase === 'show') status = 'Préparez-vous…';
     if (g.phase === 'result') {
       const w = g.winner ? this.ctx.player(g.winner) : null;
-      status = w ? `⚡ <b style="color:${w.color}">${esc(w.name)}</b> le plus rapide en ${(g.winMs / 1000).toFixed(1)} s : il distribue ${QUICK_PRIZE} gorgées` : '⏱️ Temps écoulé : personne n’a réussi';
+      status = w ? `⚡ <b style="color:${w.color}">${esc(w.name)}</b> le plus rapide en ${(g.winMs / 1000).toFixed(1)} s : il distribue ${QUICK_PRIZE} gorgée${QUICK_PRIZE > 1 ? 's' : ''}` : '⏱️ Temps écoulé : personne n’a réussi';
     }
     const b = this.bubbleAt();
     const showBubble = g.phase !== 'show' || (performance.now() - this.showStart) / 1000 > 1.4;

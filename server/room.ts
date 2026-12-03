@@ -230,6 +230,15 @@ export class Room {
     p.stats.wins++;
     return n;
   }
+  /**
+   * Mise perdue. En soft : les jetons misés partent. En mode alcool on ne boit PAS sa mise
+   * (les gagnants distribuent déjà beaucoup) ; seulement `penalty` gorgée(s) forfaitaire(s)
+   * quand la défaite est vraiment méritée (cheval perdant, carte de trop, bouchon qui pète…).
+   */
+  loseBet(p: Player, n: number, penalty = 0) {
+    if (this.soft) return this.lose(p, n);
+    return penalty ? this.lose(p, penalty) : 0;
+  }
   stake(p: Player, n: number) {
     p.stats.staked += n;
   }

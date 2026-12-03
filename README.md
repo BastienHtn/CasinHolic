@@ -55,15 +55,19 @@ health check `/healthz`.
 
 | Table | Principe | Gains |
 |---|---|---|
-| 🎡 **Roulette** | Tout le monde mise en même temps (1–2 gorgées/pari, 3 max par tour) | Chances simples ×1, douzaines/colonnes ×2, sixains ×4, **plein = cul sec + immunité 👑**. Zéro = chances simples **en prison** 🔒 |
-| 🍾 **Le Bouchon** | Mise 1–2, garde le pouce sur l'écran, le multiplicateur monte | Lâcher = distribuer mise × multi. Bouchon sauté = boire sa mise. Dernier à lâcher +1 😎 |
-| 🏇 **La Course** | 6 chevaux, cotes tirées à chaque course, mise 1–3 | ×1 à ×4, le gros outsider paie un **cul sec** |
-| 🎲 **Sic Bo** | Tout le monde mise (1–2 gorgées/pari, 3 max par lancer), puis 3 dés sont secoués dans le gobelet et jetés | Petit / Grand / Pair / Impair ×1 (perdus sur un triple), chiffre ×1 par dé, double ×4, total exact ×2 à ×5, **total 4 / 17 ou triple = cul sec** |
-| 🔮 **Pachinko** | Chacun son tour, 10 billes : dès qu'on touche la molette de puissance, une bille part toutes les 1,5 s. La puissance réelle ondule et tremble autour de la molette | Tulipe centrale 15 pts, petites tulipes 6, cases 1 / 3 / 5 (trous = 0). Podium : le 1er **distribue 3**, le 2e 2, le 3e 1 |
-| 🎰 **Machine à sous** | Chacun son tour tire le levier sur son tel, les autres parient « gagne/perd » | Cagnotte de gorgées (triples +1 à +5), quitte ou double, 777 = vol de ½ cagnotte du leader. Fin : **distribution secrète** puis révélation et sacre du Pigeon 🐦 |
+| 🎡 **Roulette** | Tout le monde mise en même temps (1–2 gorgées/pari, 3 max par tour) | Chances simples ×1, douzaines/colonnes ×2, sixains ×4, **plein = cul sec + immunité 👑**. Mise perdue = rien à boire. Zéro = chances simples **en prison** 🔒 (perdues ensuite = 1 gorgée) |
+| 🍾 **Le Bouchon** | Mise 1–2, garde le pouce sur l'écran, le multiplicateur monte | Lâcher = distribuer mise × multi. Bouchon sauté = 1 gorgée. Dernier à lâcher +1 😎 |
+| 🏇 **La Course** | 6 chevaux, cotes tirées à chaque course, mise 1–3 | ×1 à ×4, le gros outsider paie un **cul sec**. Mauvais cheval = 1 gorgée, quelle que soit la mise |
+| 🎲 **Sic Bo** | Tout le monde mise (1–2 gorgées/pari, 3 max par lancer), puis 3 dés sont secoués dans le gobelet et jetés | Petit / Grand / Pair / Impair ×1 (perdus sur un triple), chiffre ×1 par dé, double ×4, total exact ×2 à ×5, **total 4 / 17 ou triple = cul sec**. Le gagnant distribue la **moitié** de son gain (arrondie au-dessus) ; mise perdue = rien à boire |
+| 🔮 **Pachinko** | Chacun son tour, 10 billes : dès qu'on touche la molette de puissance, une bille part toutes les 1,5 s. La puissance réelle ondule et tremble autour de la molette | Tulipe centrale 15 pts, petites tulipes 6, cases 1 / 3 / 5 (trous = 0). Le meilleur score **distribue 3** gorgées, les autres rien |
+| 🎰 **Machine à sous** | Chacun son tour tire le levier sur son tel, les autres parient « gagné / perdu » (pour l'honneur ; 3 bons pronos d'affilée = 1 gorgée à distribuer) | Cagnotte de gorgées (triples +1 à +5), quitte ou double, 777 = vol de ½ cagnotte du leader. 🍺🍺 (2 ou 3 bières) = boire 1, 💀💀💀 = **cul sec**. Fin : **distribution secrète** puis révélation et sacre du Pigeon 🐦 |
 
 Entre les tables : événements surprise (Happy Hour ×2, Tournée, Assurance 🛡️, Vengeance).
 Fin de soirée : titres (Flambeur, Chanceux, Assoiffé, Pigeon, Aimant à culs secs) et classement.
+
+Mode alcool : on ne boit jamais sa mise perdue (les gagnants distribuent déjà) ; seules les défaites méritées
+coûtent 1 gorgée forfaitaire (mauvais cheval, Black Jack sauté, bouchon sauté, prison perdue), plus la machine à sous
+(🍺🍺 = 1 gorgée, 💀💀💀 = cul sec, quitte ou double raté). En mode soft, les mises perdues coûtent toujours leurs jetons.
 
 Règles transverses : intensité (Apéro ×0,5 / Soirée ×1 / Fin de soirée ×2), plafond de 4 gorgées reçues par
 distribution et par joueur, la maison mise 1 gorgée pour qui ne mise pas, bouton « C'est bu ✅ » sur le téléphone.
@@ -94,6 +98,8 @@ server/            Node + Socket.IO, fait autorité (tirages crypto, règles, mi
   games/*.ts       roulette, slots, bouchon, course, blackjack, sicbo, pachinko, quick (guichet + bar)
 shared/            données communes (roue, paris, symboles, chevaux, événements)
 client/host/       écran TV : PixiJS (WebGL) + GSAP + sons synthétisés WebAudio
+  music.ts         musique d'ambiance (TV uniquement), lue en streaming depuis audio/ ; volumes musique / effets dans la barre du haut
+audio/             morceaux d'ambiance (.m4a, .mp3…) : tous les fichiers du dossier forment la playlist (/api/music)
   scenes/*.ts      une scène Pixi par jeu (scène virtuelle 1600×900 mise à l'échelle) : rendu 2D
   three/*.ts       rendu 3D low-poly (Three.js) : roulette, course, bouteille, machine à sous, black jack, sic bo, pachinko
 client/controller/ interface téléphone (DOM léger, vibrations, Wake Lock)
@@ -108,7 +114,7 @@ scripts/simulate.ts bots de test
 Mise 1 à 3 gorgées, 2 cartes chacun (la banque en cache une), puis chacun son tour sur son téléphone :
 **CARTE**, **STOP** ou **DOUBLER** (avec 2 cartes : mise ×2, une seule carte). La banque retourne sa carte et tire
 jusqu'à 17. Plus proche de 21 que la banque (ou banque qui saute) = tu distribues ta mise ; **Black Jack**
-(As + 10/figure d'entrée) = tu distribues ta mise ×2 ; égalité = rien ; perdu ou plus de 21 = tu bois ta mise.
+(As + 10/figure d'entrée) = tu distribues ta mise ×2 ; égalité = rien ; battu par la banque = rien à boire ; plus de 21 = 1 gorgée.
 Règles dans shared/blackjack.ts (BJ_PAY, DEALER_STANDS). Avec 2 mains par défaut, la table ajoute
 environ 3 à 4 gorgées au plus gros buveur de la soirée.
 
@@ -125,7 +131,7 @@ d'Or, Seigneur des Dés…). Les textes « gorgées » des écrans sont réécri
 
 ### Le Guichet et Le Bar (jeux de rapidité)
 
-Le premier qui réussit gagne 3 gorgées à distribuer (3 jetons en mode soft), les autres rien
+Le premier qui réussit gagne 1 gorgée à distribuer (1 jeton en mode soft), les autres rien
 (`server/games/quick.ts`, données dans `shared/quick.ts`). Le serveur valide chaque geste et envoie la progression
 de chacun en direct à la TV (message `live`).
 - **Le Guichet 💵** : le croupier pousse ses jetons sur le comptoir et annonce une somme ; sur le téléphone, on fait
@@ -149,7 +155,7 @@ Le serveur simule chaque bille (shared/pachinko.ts : clous, arc, tulipes, cases)
 rejoue telle quelle, en 2D comme en 3D. La molette du téléphone envoie sa position ~12 fois par seconde sans
 renvoyer tout l'état (message `live` vers la TV seulement). Puissance réelle = molette + ondulation lente +
 tremblement + hasard : impossible de « bloquer » la bonne puissance. Une manche = chaque joueur joue ses 10 billes ;
-podium 3 / 2 / 1 gorgées à distribuer (ex aequo = même place).
+le meilleur score distribue 3 gorgées (ex aequo = tous les premiers).
 
 ### Avant chaque mini-jeu
 

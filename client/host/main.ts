@@ -3,7 +3,8 @@ import gsap from 'gsap';
 import QRCode from 'qrcode';
 import { io } from 'socket.io-client';
 import { GAME_INFO, INTENSITIES, LIMITS, SOFT_START, type GameId } from '../../shared/game-data.ts';
-import { sfx, toggleMute, unlockAudio } from './sfx.ts';
+import { setSfxVolume, sfx, unlockAudio } from './sfx.ts';
+import { musicGain, pauseMusic, setMusicVolume, startMusic } from './music.ts';
 import { mountLogo } from '../shared/logo.ts';
 import { avatarHtml } from '../../shared/avatars.ts';
 import { rulesFor } from '../shared/rules.ts';
@@ -616,10 +617,44 @@ qb.onclick = () => {
   localStorage.setItem(QUALITY_KEY, eco ? 'hd' : 'eco');
   location.reload();
 };
-$('#mute').onclick = () => {
+// ---- volumes (musique d'ambiance / effets), mémorisés sur cet écran
+const VOL_KEY = 'casinholic-volumes';
+const vols: { mus: number; sfx: number; musOff: boolean; sfxOff: boolean } = { mus: 30, sfx: 100, musOff: false, sfxOff: false, ...JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') };
+function applyVolumes() {
+  localStorage.setItem(VOL_KEY, JSON.stringify(vols));
+  setMusicVolume(vols.musOff ? 0 : musicGain(vols.mus));
+  setSfxVolume(vols.sfxOff ? 0 : Math.pow(vols.sfx / 100, 2));
+  $('#mus-val').textContent = vols.musOff || !vols.mus ? '🎵 coupée' : `🎵 ${vols.mus}%`;
+  $('#sfx-val').textContent = vols.sfxOff || !vols.sfx ? '🔕 coupés' : `🔔 ${vols.sfx}%`;
+}
+const bump = (k: 'mus' | 'sfx', d: number) => () => {
   unlockAudio();
-  $('#mute').textContent = toggleMute() ? '🔇' : '🔊';
+  startMusic();
+  vols[k] = Math.max(0, Math.min(100, vols[k] + d));
+  vols[k === 'mus' ? 'musOff' : 'sfxOff'] = false;
+  applyVolumes();
+  if (k === 'sfx') sfx.coin(); // aperçu du niveau
 };
+$('#mus-down').onclick = bump('mus', -10);
+$('#mus-up').onclick = bump('mus', 10);
+$('#sfx-down').onclick = bump('sfx', -10);
+$('#sfx-up').onclick = bump('sfx', 10);
+$('#mus-val').onclick = () => {
+  startMusic();
+  vols.musOff = !vols.musOff;
+  applyVolumes();
+};
+$('#sfx-val').onclick = () => {
+  unlockAudio();
+  vols.sfxOff = !vols.sfxOff;
+  applyVolumes();
+};
+applyVolumes();
+// la musique démarre au premier geste (règle des navigateurs) ; l'appli TV l'autorise d'emblée
+if (isTvApp) startMusic();
+document.addEventListener('pointerdown', () => startMusic());
+document.addEventListener('keydown', () => startMusic());
+document.addEventListener('visibilitychange', () => pauseMusic(document.hidden && isTvApp));
 $('#fullscreen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 document.addEventListener('pointerdown', unlockAudio, { once: false });
 // Télécommande (Android TV, clavier) : une touche suffit pour activer le son,

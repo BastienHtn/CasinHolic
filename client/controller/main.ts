@@ -52,12 +52,16 @@ const ui = {
   bills: [] as number[],
   barLayers: [] as string[],
   barWrong: false,
+  barOrder: [] as string[],
 };
 
 // ------------------------------------------------------------ mise à l'échelle
 // L'interface est dessinée pour un téléphone de ~400×760 px CSS. Sur un petit écran (ou une fenêtre de navigateur
 // réduite par les barres d'adresse), on réduit tout d'un bloc ; sur une grande tablette on agrandit un peu.
 let pz = 1;
+/** Pari perdu en mode alcool : on ne boit pas sa mise. */
+const LOST_FREE = '<div class="verdict l">Perdu… mais rien à boire 😮‍💨</div>';
+
 function fitPhone() {
   const w = window.innerWidth;
   const h = window.visualViewport?.height ?? window.innerHeight;
@@ -135,6 +139,7 @@ socket.on('fx', (f: any) => {
   if (f.kind === 'lose') (vib([400]), flash('lose'));
   if (f.kind === 'pop') (vib([700]), flash('pop'));
   if (f.kind === 'buzz') vib(f.pattern ?? [80]);
+  if (f.kind === 'bar') onBarFx(!!f.ok, Number(f.n));
 });
 
 // ------------------------------------------------------------ wake lock
@@ -553,7 +558,7 @@ function rouletteScreen(g: any): Screen {
         if (o.drink) parts.push(`<div class="verdict l">Tu bois ${o.drink} 🍺</div>`);
         if (o.details.some((d: any) => d.status === 'prison')) parts.push('<div class="verdict">🔒 Tes chances simples vont en prison</div>');
         if (o.details.some((d: any) => d.status === 'refund')) parts.push('<div class="verdict">🔓 Libéré de prison !</div>');
-        verdict = parts.join('') || '<div class="verdict">Rien de spécial</div>';
+        verdict = parts.join('') || LOST_FREE;
       }
       return `${header(g, `Tour ${g.spin}/${g.rounds}`)}<div class="result-num ${g.color}">${g.result}</div>${verdict}`;
     },
@@ -582,8 +587,8 @@ function slotsScreen(g: any): Screen {
     return {
       key: 'sl-vote' + g.turn + g.myVote,
       html: () => `${top}<div class="center"><div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 96) : ''}</div><div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>va tirer le levier… Tu paries quoi ?</p></div>
-        <div class="row2"><button class="btn ${g.myVote === 'win' ? 'green' : ''}" data-act="vote" data-v="win">👍 Il gagne</button><button class="btn ${g.myVote === 'lose' ? 'pink' : ''}" data-act="vote" data-v="lose">👎 Il perd</button></div>
-        <p class="center muted">Mauvais pari = 1 gorgée</p>`,
+        <div class="row2"><button class="btn ${g.myVote === 'win' ? 'green' : ''}" data-act="vote" data-v="win">👍 Gagné</button><button class="btn ${g.myVote === 'lose' ? 'pink' : ''}" data-act="vote" data-v="lose">👎 Perdu</button></div>
+        <p class="center muted">Pour l’honneur : rien à boire si tu te trompes.<br>🔮 3 bons pronos d’affilée = 1 gorgée à distribuer${g.myStreak ? ` (série : ${g.myStreak}/3)` : ''}</p>`,
     };
   if (g.phase === 'spin')
     return { key: 'sl-spin' + g.turn, html: () => `${top}<div class="center" style="margin-top:30px"><div class="wait-anim">🎰</div><div class="title">Ça tourne…</div></div>` };
@@ -593,7 +598,14 @@ function slotsScreen(g: any): Screen {
       html: () => `${top}<div class="verdict w">${esc(g.result.label)}</div><p class="center">Tu encaisses ou tu tentes le <b>quitte ou double</b> ?<br><span class="muted">Perdu = tu bois ton gain</span></p>
         <button class="btn green" data-act="double" data-c="0">💰 J’encaisse +${g.result.gain}</button><button class="btn gold" data-act="double" data-c="1">🎲 Quitte ou double</button>`,
     };
-  const vote = g.voteOk === null ? '' : g.voteOk ? '<div class="verdict w">Bien vu ! 👍</div>' : '<div class="verdict l">Raté ! +1 gorgée</div>';
+  const vote =
+    g.voteOk === null
+      ? ''
+      : g.streakBonus
+        ? '<div class="verdict w">🔮 3 bons pronos d’affilée ! +1 gorgée à distribuer</div>'
+        : g.voteOk
+          ? `<div class="verdict w">Bien vu ! 👍 <small>(série ${g.myStreak}/3)</small></div>`
+          : '<div class="verdict l">Raté… rien à boire 😮‍💨</div>';
   const coin = g.coin === null ? '' : g.coin ? '<div class="verdict w">🎲 DOUBLÉ !</div>' : '<div class="verdict l">🎲 PERDU…</div>';
   return {
     key: 'sl-res' + g.turn + g.phase + g.voteOk + g.coin,
@@ -778,7 +790,7 @@ function blackjackScreen(g: any): Screen {
     win: `<div class="verdict w">Gagné ! Tu distribues ${o?.give} 🍺</div>`,
     blackjack: `<div class="verdict w">⭐ BLACK JACK ! Tu distribues ${o?.give} 🍺</div>`,
     push: '<div class="verdict">Égalité avec la banque : rien à boire</div>',
-    lose: `<div class="verdict l">La banque gagne : tu bois ${o?.drink} 🍺</div>`,
+    lose: o?.drink ? `<div class="verdict l">La banque gagne : tu bois ${o.drink} 🍺</div>` : '<div class="verdict l">La banque gagne… mais rien à boire 😮‍💨</div>',
     bust: `<div class="verdict l">Sauté ! Tu bois ${o?.drink} 🍺</div>`,
   };
   let status = '';
@@ -842,7 +854,7 @@ function sicboScreen(g: any): Screen {
       if (o?.give) parts.push(`<div class="verdict w">Tu distribues ${o.give} 🍺</div>`);
       if (o?.drink) parts.push(`<div class="verdict l">Tu bois ${o.drink} 🍺</div>`);
       return `${head}<div class="center" style="margin:18px 0 6px">${diceHtml(d, 64, 10)}</div>
-        <div class="center title">${isTriple(d) ? `TRIPLE ${d[0]} !` : `Total ${diceTotal(d)}`}</div>${parts.join('') || '<div class="verdict muted">Tu n’avais pas misé</div>'}`;
+        <div class="center title">${isTriple(d) ? `TRIPLE ${d[0]} !` : `Total ${diceTotal(d)}`}</div>${parts.join('') || (o ? LOST_FREE : '<div class="verdict muted">Tu n’avais pas misé</div>')}`;
     },
   };
 }
@@ -890,7 +902,7 @@ function pachinkoScreen(g: any): Screen {
     key: 'pa-res' + g.round,
     html: () => `${head}<div class="center" style="margin-top:20px"><div class="big-emoji">${r ? ['🥇', '🥈', '🥉'][r.rank] ?? '🔮' : '🔮'}</div>
       <div class="title">${r ? `${r.score} points` : 'Fin de manche'}</div></div>
-      ${r?.give ? `<div class="verdict w">${r.rank + 1}${r.rank ? 'e' : 'er'} : tu distribues ${r.give} 🍺</div>` : '<div class="verdict muted">Pas de podium cette fois</div>'}`,
+      ${r?.give ? `<div class="verdict w">${r.rank + 1}${r.rank ? 'e' : 'er'} : tu distribues ${r.give} 🍺</div>` : '<div class="verdict muted">Pas la meilleure manche cette fois</div>'}`,
   };
 }
 
@@ -944,6 +956,8 @@ function quickReset(g: any) {
     ui.bills = [];
     ui.barLayers = [];
     ui.barWrong = false;
+    // les bouteilles changent de place à chaque cocktail
+    ui.barOrder = BOTTLES.map((x) => x.id).sort(() => Math.random() - 0.5);
   }
 }
 
@@ -1031,51 +1045,94 @@ function bindGuichet(target: number) {
 function barScreen(g: any): Screen {
   quickReset(g);
   const head = header(g, `Cocktail ${g.round}/${g.rounds}`);
-  const n = g.target.length;
+  const n: number = g.layers ?? g.target?.length ?? 3;
   if (g.phase === 'show')
-    return { key: `bar-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:40px"><div class="big-emoji">🧑</div><div class="title">${esc(g.customer ?? 'Un client')} arrive au bar…</div><p class="muted">Regarde ce qu’il commande !</p></div>` };
-  if (g.phase === 'result') return quickResult(g, head, `<div style="margin-top:14px">${glassHtml(g.target, n, 60)}</div>`);
+    return { key: `bar-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:40px"><div class="big-emoji">🧑</div><div class="title">${esc(g.customer ?? 'Un client')} arrive au bar…</div><p class="muted">Regarde bien la TV : sa commande n’apparaît que là-bas !</p></div>` };
+  if (g.phase === 'result') return quickResult(g, head, g.target ? `<div style="margin-top:14px">${glassHtml(g.target, n, 60)}</div>` : '');
   return {
     key: `bar-play-${g.round}`,
-    html: () => `<div class="bar-top"><div class="bar-order"><small>Commande de ${esc(g.customer ?? '')}</small>${glassHtml(g.target, n, 46)}
-        <div class="bar-names">${[...g.target].reverse().map((id: string) => `<span style="--bc:${bottle(id)?.color}">${bottle(id)?.name}</span>`).join('')}</div></div>
-      <div class="bar-me"><div id="bar-glass"></div><button class="btn bar-empty" data-act="bar-empty">Vider 🗑️</button></div></div>
-      <div class="bar-msg" id="bar-msg">Verse du bas vers le haut ↓</div>
-      <div class="bar-bottles">${BOTTLES.map((b) => `<button class="bottle" data-bottle="${b.id}" style="--bc:${b.color}"><span class="neck"></span><span class="bod"><em>${b.name}</em></span></button>`).join('')}</div>`,
-    bind: () => bindBar(g.target),
+    html: () => `<div class="bar-top" id="bar-drop"><small class="bar-cust">🧑 ${esc(g.customer ?? '')} · ${n} couches · la commande est sur la TV 📺</small>
+        <div id="bar-glass"></div><button class="btn bar-empty" data-act="bar-empty">Vider 🗑️</button></div>
+      <div class="bar-msg" id="bar-msg"></div>
+      <div class="gu-hint">↑ Glisse une bouteille vers le verre pour verser (du bas vers le haut)</div>
+      <div class="bar-bottles">${ui.barOrder.map((id) => `<div class="bar-slot" data-bottle="${id}">${bottleHtml(id)}</div>`).join('')}</div>`,
+    bind: () => bindBar(n),
   };
 }
 
-function bindBar(target: string[]) {
+function bottleHtml(id: string) {
+  const b = bottle(id)!;
+  return `<div class="bottle" style="--bc:${b.color}"><span class="neck"></span><span class="bod"><em>${b.name}</em></span></div>`;
+}
+/** Verre du joueur : rafraîchi aussi quand le serveur répond (bonne / mauvaise couche). */
+let barShow: (() => void) | null = null;
+/** Réponse du serveur à un versement : mauvaise couche → le verre est raté, on le vide. */
+function onBarFx(ok: boolean, n: number) {
+  if (ok) return void navigator.vibrate?.(15);
+  if (n !== ui.barLayers.length || ui.barWrong) return; // réponse périmée (verre déjà vidé)
+  ui.barWrong = true;
+  navigator.vibrate?.([200]);
+  barShow?.();
+  setTimeout(() => {
+    ui.barLayers = [];
+    ui.barWrong = false;
+    if (document.getElementById('bar-glass')) barShow?.();
+  }, 750);
+}
+
+function bindBar(n: number) {
+  const drop = $('#bar-drop');
   const show = () => {
-    $('#bar-glass').innerHTML = glassHtml(ui.barLayers, target.length, 96);
+    $('#bar-glass').innerHTML = glassHtml(ui.barLayers, n, 110);
     $('#bar-glass').classList.toggle('wrong', ui.barWrong);
     const m = $('#bar-msg');
-    const done = ui.barLayers.length === target.length && !ui.barWrong;
-    m.textContent = ui.barWrong ? '💥 Mauvaise couche ! On recommence…' : done ? '✔ Cocktail servi !' : `Couche ${ui.barLayers.length + 1} / ${target.length}`;
-    m.className = `bar-msg ${ui.barWrong ? 'bad' : done ? 'ok' : ''}`;
+    const full = ui.barLayers.length === n && !ui.barWrong;
+    m.textContent = ui.barWrong ? '💥 Mauvaise couche ! On recommence…' : full ? '⏳ Le client goûte…' : `Couche ${ui.barLayers.length + 1} / ${n}`;
+    m.className = `bar-msg ${ui.barWrong ? 'bad' : ''}`;
   };
-  document.querySelectorAll('[data-bottle]').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (ui.barWrong || ui.barLayers.length >= target.length) return;
-      const id = (b as HTMLElement).dataset.bottle!;
-      b.classList.remove('pour');
-      void (b as HTMLElement).offsetWidth;
-      b.classList.add('pour');
-      ui.barLayers.push(id);
-      send('bar:pour', { bottle: id });
-      if (id !== target[ui.barLayers.length - 1]) {
-        ui.barWrong = true;
-        navigator.vibrate?.([200]);
-        setTimeout(() => {
-          ui.barLayers = [];
-          ui.barWrong = false;
-          if (document.getElementById('bar-glass')) show();
-        }, 700);
-      } else navigator.vibrate?.(ui.barLayers.length === target.length ? [40, 40, 120] : 15);
-      show();
-    }),
-  );
+  barShow = show;
+  const pour = (id: string) => {
+    if (ui.barWrong || ui.barLayers.length >= n) return;
+    ui.barLayers.push(id);
+    send('bar:set', { layers: ui.barLayers });
+    drop.classList.remove('pour');
+    void drop.offsetWidth;
+    drop.classList.add('pour');
+    show();
+  };
+  document.querySelectorAll('.bar-bottles [data-bottle]').forEach((el) => {
+    const id = (el as HTMLElement).dataset.bottle!;
+    el.addEventListener('pointerdown', (e: Event) => {
+      const pe = e as PointerEvent;
+      pe.preventDefault();
+      if (ui.barWrong) return;
+      const ghost = document.createElement('div');
+      ghost.className = 'gu-ghost bar-ghost';
+      ghost.innerHTML = bottleHtml(id);
+      document.body.appendChild(ghost);
+      el.classList.add('lifted');
+      const move = (x: number, y: number, tilt = -8) => (ghost.style.transform = `translate(${x / pz - 37}px, ${y / pz - 60}px) rotate(${tilt}deg)`);
+      move(pe.clientX, pe.clientY);
+      const onMove = (ev: PointerEvent) => {
+        const r = drop.getBoundingClientRect();
+        // au-dessus du verre, la bouteille se penche pour verser
+        move(ev.clientX, ev.clientY, ev.clientY <= r.bottom ? 125 : -8);
+      };
+      const onUp = (ev: PointerEvent) => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        ghost.remove();
+        el.classList.remove('lifted');
+        const r = drop.getBoundingClientRect();
+        // lâchée sur le verre, ou bien « lancée » nettement vers le haut
+        if (ev.type === 'pointerup' && (ev.clientY <= r.bottom + 10 || pe.clientY - ev.clientY > 120)) pour(id);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+  });
   show();
 }
 
@@ -1231,12 +1288,8 @@ document.addEventListener('click', (e) => {
     case 'bar-empty':
       ui.barLayers = [];
       ui.barWrong = false;
-      send('bar:empty');
-      if (document.getElementById('bar-glass')) {
-        $('#bar-glass').innerHTML = glassHtml([], state.game?.target?.length ?? 3, 96);
-        $('#bar-msg').textContent = 'Verre vidé : verse du bas vers le haut ↓';
-        $('#bar-msg').className = 'bar-msg';
-      }
+      send('bar:set', { layers: [] });
+      barShow?.();
       break;
     case 'dist':
       send('dist:add', { target: el.dataset.t, delta: Number(el.dataset.d) });

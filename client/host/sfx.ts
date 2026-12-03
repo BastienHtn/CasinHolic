@@ -3,20 +3,22 @@
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = false;
+let level = 0.6; // volume des effets (bus principal)
 
 export function unlockAudio() {
   if (!ctx) {
     ctx = new AudioContext();
     master = ctx.createGain();
-    master.gain.value = 0.6;
+    master.gain.value = level;
     master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
 }
-export function toggleMute() {
-  muted = !muted;
-  if (master) master.gain.value = muted ? 0 : 0.6;
-  return muted;
+/** Volume des effets, 0..1 (0 = coupés : plus rien n'est synthétisé). */
+export function setSfxVolume(v: number) {
+  level = 0.6 * v;
+  muted = v <= 0;
+  if (master) master.gain.value = level;
 }
 
 function ready() {

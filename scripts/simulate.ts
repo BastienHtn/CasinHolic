@@ -137,6 +137,7 @@ function bot(name: string, code: string) {
         const round = g.round;
         let bills: number[] = [];
         let k = 0;
+        let layers: string[] = [];
         const iv = setInterval(() => {
           const cur = latest?.game ?? g;
           if (cur.phase !== 'play' || cur.round !== round) {
@@ -150,10 +151,14 @@ function bot(name: string, code: string) {
             bills = Math.random() < 0.15 && bills.length ? bills.slice(0, -1) : [...bills, v];
             act('cash:set', { bills });
           } else {
-            const right = g.target[k];
+            // la commande se lit sur la TV (état de l'hôte), pas sur le téléphone
+            const target: string[] = hostState?.game?.target ?? [];
+            const right = target[k];
             const b = Math.random() < 0.12 ? pick(['curacao', 'vodka', 'whisky', 'rhum', 'coca', 'jus']) : right;
-            act('bar:pour', { bottle: b });
-            k = b === right ? k + 1 : 0;
+            if (!b) return;
+            act('bar:set', { layers: [...layers, b] });
+            layers = b === right ? [...layers, b] : []; // mauvaise couche : verre à refaire
+            k = layers.length;
           }
         }, speed);
       }

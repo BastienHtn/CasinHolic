@@ -286,11 +286,13 @@ export class BlackjackScene extends Scene {
     if (g.phase === 'result') banner = g.dealer.total > 21 ? 'La banque saute !' : `La banque fait ${g.dealer.total}`;
     const waiting =
       g.phase === 'bet'
-        ? `<div class="hud-box" style="left:500px;top:380px;width:600px;text-align:center"><div class="hud-sub">Mises</div><div style="justify-content:center;display:flex;flex-wrap:wrap;gap:14px;margin-top:8px">${s.players
+        ? `<div class="bj-bets"><div class="bj-bets-t">MISES DES JOUEURS</div><div class="bj-bets-g">${s.players
             .filter((p: any) => p.connected)
             .map((p: any) => {
               const b = g.bets.find((x: any) => x.pid === p.id);
-              return `<span style="display:inline-flex;align-items:center;gap:6px;opacity:${g.locked.includes(p.id) ? 1 : 0.45}">${avatarHtml(p.avatar, p.color, 30)}${b ? `<span class="chip" style="background:${p.color}">${b.amount}</span>` : ''}${g.locked.includes(p.id) ? '✔' : '…'}</span>`;
+              const ok = g.locked.includes(p.id);
+              return `<div class="bj-bet ${ok ? 'ok' : ''}" style="--c:${p.color}">${avatarHtml(p.avatar, p.color, 64)}<div class="n">${esc(p.name)}</div>
+                <div class="amt">${b ? `${b.amount}<small>🍺</small>` : '?'}</div><div class="st">${ok ? '✔ validé' : 'réfléchit…'}</div></div>`;
             })
             .join('')}</div></div>`
         : '';

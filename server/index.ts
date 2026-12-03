@@ -1,6 +1,6 @@
 import express from 'express';
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
@@ -21,6 +21,17 @@ if (existsSync(dist)) {
   app.use(express.static(dist));
   app.get('/play', (_req, res) => res.sendFile(resolve(dist, 'play/index.html')));
 }
+
+// Musique d'ambiance de la TV : fichiers du dossier audio/, servis en streaming (requêtes partielles)
+// et mis en cache par le navigateur. /api/music en donne la liste (ajouter un fichier suffit).
+const audioDir = resolve(import.meta.dirname, '../audio');
+const MUSIC_EXT = /\.(m4a|mp3|aac|ogg|opus|webm)$/i;
+app.use('/audio', express.static(audioDir, { maxAge: '7d', index: false }));
+app.get('/api/music', (_req, res) => {
+  const files = existsSync(audioDir) ? readdirSync(audioDir).filter((f) => MUSIC_EXT.test(f)).sort() : [];
+  // ?v= : un fichier remplacé (même nom) n'est jamais confondu avec l'ancien resté en cache
+  res.set('Cache-Control', 'no-cache').json({ tracks: files.map((f) => `/audio/${encodeURIComponent(f)}?v=${Math.round(statSync(resolve(audioDir, f)).mtimeMs)}`) });
+});
 
 function lanIps() {
   return Object.values(networkInterfaces())

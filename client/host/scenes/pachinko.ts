@@ -196,7 +196,7 @@ export class PachinkoScene extends Scene {
     }
     this.hud.innerHTML = `
       <div class="hud-box" style="left:20px;top:24px;width:450px;height:852px;display:flex;flex-direction:column;gap:10px">
-        <div class="hud-title">MANCHE ${g.round} / ${g.rounds}</div><div style="color:#9fb8a8;margin-top:-6px">10 billes chacun · podium 3 / 2 / 1 gorgées</div>
+        <div class="hud-title">MANCHE ${g.round} / ${g.rounds}</div><div style="color:#9fb8a8;margin-top:-6px">10 billes chacun · le meilleur distribue 3 gorgées</div>
         <div class="pa-list">${rows}</div></div>
       ${right}${podium}
       ${g.phase === 'turn' && !g.started && a ? `<div class="hud-box pa-call" style="left:${BOARD_X + 70}px;top:${BOARD_Y + 330}px;width:460px">👆 <b style="color:${a.color}">${esc(a.name)}</b>, touche ta molette !</div>` : ''}`;

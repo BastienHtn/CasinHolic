@@ -69,7 +69,7 @@ abstract class QuickGame<T> implements Game {
       this.winMs = Date.now() - this.playStartedAt;
       this.wins[w.id] = (this.wins[w.id] ?? 0) + this.room.win(w, QUICK_PRIZE);
       this.room.fx(w, 'win');
-      this.room.toast(`⚡ ${w.name} est le plus rapide (${(this.winMs / 1000).toFixed(1)} s) : ${this.room.soft ? `+${QUICK_PRIZE} jetons` : `il distribue ${QUICK_PRIZE} gorgées`}`);
+      this.room.toast(`⚡ ${w.name} est le plus rapide (${(this.winMs / 1000).toFixed(1)} s) : ${this.room.soft ? `+${QUICK_PRIZE} jetons` : `il distribue ${QUICK_PRIZE} gorgée${QUICK_PRIZE > 1 ? 's' : ''}`}`);
     } else this.room.toast('⏱️ Personne n’a réussi à temps !');
     this.room.after(4800, () => (this.round < this.rounds ? this.next() : this.room.distribute(() => this.room.gameDone())), true);
   }
@@ -113,7 +113,6 @@ export class GuichetGame extends QuickGame<number> {
 /** Le Bar : un client commande un cocktail en couches ; il faut verser les bouteilles dans le bon ordre. */
 export class BarGame extends QuickGame<string[]> {
   id = 'bar' as const;
-  private poured: Record<string, number> = {};
   protected makeTarget() {
     const n = layersFor(this.round);
     const layers: string[] = [];
@@ -124,18 +123,22 @@ export class BarGame extends QuickGame<string[]> {
     this.extra = { customer: pick(CUSTOMERS), look: randInt(1000) };
     return layers;
   }
-  protected reset() {
-    this.poured = {};
-  }
+  protected reset() {}
+  /**
+   * Le téléphone envoie tout son verre (couches du bas vers le haut) : la recette n'est connue que de la TV,
+   * c'est le serveur qui dit si la dernière couche est bonne. Mauvaise couche → le verre est à refaire.
+   */
   protected apply(p: Player, type: string, data: any) {
-    if (type === 'bar:empty') {
-      this.poured[p.id] = 0;
-      return { progress: 0, done: false };
-    }
-    if (type !== 'bar:pour' || !BOTTLES.some((b) => b.id === data.bottle)) return null;
-    const k = this.poured[p.id] ?? 0;
-    // bonne couche : on avance ; mauvaise : le verre est raté, on repart de zéro
-    this.poured[p.id] = data.bottle === this.target[k] ? k + 1 : 0;
-    return { progress: this.poured[p.id], done: this.poured[p.id] === this.target.length };
+    if (type !== 'bar:set' || !Array.isArray(data.layers) || data.layers.length > this.target.length) return null;
+    const layers: string[] = data.layers.map(String);
+    if (!layers.every((id) => BOTTLES.some((b) => b.id === id))) return null;
+    const ok = layers.every((id, k) => id === this.target[k]);
+    this.room.fx(p, 'bar', { ok, n: layers.length });
+    return { progress: ok ? layers.length : 0, done: ok && layers.length === this.target.length };
+  }
+  /** Le téléphone ne reçoit que le nombre de couches (la commande se lit sur la TV), sauf au résultat. */
+  playerView(p: Player) {
+    const v = super.playerView(p);
+    return { ...v, target: this.phase === 'result' ? this.target : null, layers: this.target.length };
   }
 }

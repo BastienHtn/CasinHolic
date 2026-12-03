@@ -116,7 +116,8 @@ export class BouchonGame implements Game {
         const give = this.room.win(p, Math.round(mise * this.cashed[id]) + (id === this.daredevil && cashedIds.length > 1 ? LIMITS.daredevilBonus : 0));
         this.outcome[id] = { give, drink: 0, bonus: id === this.daredevil && cashedIds.length > 1 };
       } else {
-        this.outcome[id] = { give: 0, drink: this.room.lose(p, mise), bonus: false };
+        // trop gourmand : 1 gorgée forfaitaire en mode alcool
+        this.outcome[id] = { give: 0, drink: this.room.loseBet(p, mise, 1), bonus: false };
         this.room.fx(p, 'pop');
       }
     }

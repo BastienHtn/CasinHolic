@@ -89,8 +89,8 @@ export const SYMBOLS: Record<SymbolId, { glyph: string; weight: number; triple: 
   bell: { glyph: '🔔', weight: 4, triple: '+3' },
   diamond: { glyph: '💎', weight: 3, triple: '+5' },
   seven: { glyph: '7', weight: 1.4, triple: 'JACKPOT' },
-  beer: { glyph: '🍺', weight: 2, triple: 'bois 2' },
-  skull: { glyph: '💀', weight: 2, triple: 'bois ½ cagnotte' },
+  beer: { glyph: '🍺', weight: 2, triple: 'bois 1' },
+  skull: { glyph: '💀', weight: 2, triple: 'cul sec' },
 };
 export const SYMBOL_IDS = Object.keys(SYMBOLS) as SymbolId[];
 export const TRIPLE_GAIN: Partial<Record<SymbolId, number>> = { cherry: 1, lemon: 2, bell: 3, diamond: 5 };

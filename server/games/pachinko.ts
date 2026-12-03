@@ -8,7 +8,7 @@ interface Result { score: number; rank: number; give: number }
 /**
  * Pachinko : chacun son tour, 10 billes. Dès que le joueur touche sa molette, une bille part
  * toutes les 1,5 s. La puissance réelle ondule et tremble autour de la molette : il faut corriger sans cesse.
- * Fin de manche : le 1er distribue 3 gorgées, le 2e 2, le 3e 1.
+ * Fin de manche : le meilleur score distribue 3 gorgées (PODIUM_SIPS).
  */
 export class PachinkoGame implements Game {
   id = 'pachinko' as const;

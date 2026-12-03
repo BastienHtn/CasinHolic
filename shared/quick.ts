@@ -1,7 +1,7 @@
 // Jeux de rapidité « le premier gagne » : Le Guichet (billets) et Le Bar (cocktails). Partagé serveur / TV / téléphone.
 
 /** Gain du plus rapide (gorgées à distribuer, ou jetons en mode soft). */
-export const QUICK_PRIZE = 3;
+export const QUICK_PRIZE = 1;
 /** Présentation (croupier / client) puis temps de jeu, en ms. */
 export const QUICK_SHOW_MS = 3800;
 export const QUICK_PLAY_MS = { guichet: 30000, bar: 35000 };

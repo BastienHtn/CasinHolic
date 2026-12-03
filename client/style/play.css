@@ -218,17 +218,18 @@ main { flex: 1; width: 100%; padding: 14px 14px calc(28px + env(safe-area-inset-
 .gu-b { touch-action: none; cursor: grab; }
 .gu-ghost { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0,0,0,.6)); }
 /* Le Bar */
-.bar-top { display: flex; gap: 10px; align-items: stretch; margin-top: 6px; }
-.bar-order { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border-radius: 16px; background: rgba(0,0,0,.3); border: 2px dashed rgba(232,197,106,.5); }
-.bar-order small { color: var(--muted); }
-.bar-names { display: flex; flex-direction: column; gap: 3px; width: 100%; }
-.bar-names span { font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 6px; border-left: 6px solid var(--bc); background: rgba(255,255,255,.06); }
-.bar-me { flex: 1.1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 6px; border-radius: 16px; background: radial-gradient(circle at 50% 80%, rgba(232,197,106,.18), rgba(0,0,0,.3)); }
+.bar-top { position: relative; margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 8px 12px; border-radius: 18px; min-height: calc(30dvh / var(--pz, 1)); justify-content: flex-end; background: radial-gradient(circle at 50% 85%, rgba(232,197,106,.22), rgba(0,0,0,.35)); border: 2px dashed rgba(232,197,106,.5); }
+.bar-top.pour #bar-glass { animation: barpour .35s ease-out; }
+@keyframes barpour { 40% { transform: scale(1.06); } }
+.bar-cust { color: var(--muted); font-size: 13px; text-align: center; }
 #bar-glass.wrong { animation: shake .4s; filter: drop-shadow(0 0 10px #e0354f); }
 .bar-empty { padding: 8px 12px; font-size: 14px; }
 .bar-msg { text-align: center; font-family: var(--title); font-size: 18px; margin: 8px 0; color: var(--gold); }
 .bar-msg.bad { color: #ff7a85; } .bar-msg.ok { color: #3fd68c; }
 .bar-bottles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.bar-slot { display: flex; justify-content: center; touch-action: none; cursor: grab; transition: opacity .15s; }
+.bar-slot.lifted { opacity: .3; }
+.bar-ghost .bottle { transform-origin: 50% 30%; }
 .bottle { display: flex; flex-direction: column; align-items: center; background: none; padding: 4px 0; transform-origin: 50% 90%; }
 .bottle .neck { width: 16px; height: 26px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--bc) 60%, #222); border: 2px solid rgba(255,255,255,.25); border-bottom: none; }
 .bottle .bod { width: 70px; height: 74px; border-radius: 18px 18px 10px 10px; background: linear-gradient(90deg, color-mix(in srgb, var(--bc) 75%, #000), var(--bc) 40%, color-mix(in srgb, var(--bc) 70%, #fff) 60%, var(--bc)); border: 2px solid rgba(255,255,255,.3); display: grid; place-items: center; }

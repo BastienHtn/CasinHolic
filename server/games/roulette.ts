@@ -96,7 +96,8 @@ export class RouletteGame implements Game {
       for (const b of this.prison.get(p.id) ?? []) {
         if (n !== 0 && betWins(b.key, n)) o.details.push({ key: b.key, amount: b.amount, status: 'refund', value: 0 });
         else {
-          const v = this.room.lose(p, b.amount * 2);
+          // prison perdue (seconde chance gâchée) : 1 gorgée forfaitaire en mode alcool
+          const v = this.room.loseBet(p, b.amount * 2, 1);
           o.drink += v;
           o.details.push({ key: b.key, amount: b.amount, status: 'prisonLost', value: v });
         }
@@ -123,7 +124,7 @@ export class RouletteGame implements Game {
           newPrison.set(p.id, [...(newPrison.get(p.id) ?? []), b]);
           o.details.push({ key: b.key, amount: b.amount, status: 'prison', value: 0 });
         } else {
-          const v = this.room.lose(p, b.amount);
+          const v = this.room.loseBet(p, b.amount);
           o.drink += v;
           o.details.push({ key: b.key, amount: b.amount, status: 'lose', value: v });
         }

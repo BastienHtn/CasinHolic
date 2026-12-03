@@ -9,6 +9,7 @@ interface SpinResult {
   kind: 'jackpot' | 'triple' | 'pair' | 'beer' | 'skull' | 'nothing';
   gain: number; // ajouté à la cagnotte
   drink: number; // bu immédiatement
+  culsec?: boolean; // 💀💀💀 en mode alcool : cul sec
   stolenFrom?: string;
 }
 
@@ -26,6 +27,9 @@ export class SlotsGame implements Game {
   doubleOffered = false;
   coin: 0 | 1 | null = null; // 1 = doublé
   voteResults: Record<string, boolean> = {};
+  /** Bons pronostics d'affilée (3 = 1 gorgée à distribuer). */
+  streak: Record<string, number> = {};
+  streakBonus: string[] = [];
 
   constructor(private room: Room, private rounds: number) {}
 
@@ -57,6 +61,7 @@ export class SlotsGame implements Game {
     this.phase = 'turn';
     this.votes.clear();
     this.voteResults = {};
+    this.streakBonus = [];
     this.last = null;
     this.coin = null;
     this.doubleOffered = false;
@@ -116,14 +121,20 @@ export class SlotsGame implements Game {
         }
       } else if (a === 'skull') {
         r.kind = 'skull';
-        const half = Math.ceil(Math.max(0, this.cagnotte[p.id]) / 2);
-        this.cagnotte[p.id] -= half;
-        // en soft la moitié perdue suffit (pas de double peine) ; cagnotte vide = -1
-        r.drink = this.room.soft ? (half ? 0 : 1) : half || this.room.scale(1);
-        r.label = half ? `TRIPLE CRÂNE ! ${p.name} boit la moitié de sa cagnotte (${half})` : `TRIPLE CRÂNE ! Cagnotte vide… ${r.drink} gorgées quand même`;
+        if (this.room.soft) {
+          // soft : la moitié de la cagnotte part (cagnotte vide = -1)
+          const half = Math.ceil(Math.max(0, this.cagnotte[p.id]) / 2);
+          this.cagnotte[p.id] -= half;
+          r.drink = half ? 0 : 1;
+          r.label = half ? `TRIPLE CRÂNE ! ${p.name} perd la moitié de sa cagnotte (${half})` : `TRIPLE CRÂNE ! Cagnotte vide… −1 quand même`;
+        } else {
+          // mode alcool : cul sec, et c'est tout (la cagnotte reste)
+          r.culsec = true;
+          r.label = `TRIPLE CRÂNE ! ${p.name} boit un CUL SEC 🥃`;
+        }
       } else if (a === 'beer') {
         r.kind = 'beer';
-        r.drink = this.room.scale(2);
+        r.drink = this.room.soft ? 2 : this.room.scale(1);
         r.label = `TOURNÉE PERSO ! ${p.name} boit ${r.drink}`;
       } else {
         r.kind = 'triple';
@@ -137,8 +148,9 @@ export class SlotsGame implements Game {
         r.gain = this.room.scale(1, true);
         r.label = `Paire de ${SYMBOLS[pair].glyph} : +${r.gain}`;
       }
-      if (beers) {
-        r.drink = this.room.scale(beers);
+      // mode alcool : 2 🍺 = 1 gorgée (une seule 🍺 ne coûte rien) ; soft : 1 jeton par 🍺
+      if (this.room.soft ? beers : beers >= 2) {
+        r.drink = this.room.soft ? beers : this.room.scale(1);
         r.label = (r.kind === 'pair' ? r.label + ' — mais ' : '') + `${beers}× 🍺 : ${p.name} ${this.room.soft ? `perd ${r.drink} jeton${r.drink > 1 ? 's' : ''}` : `boit ${r.drink}`}`;
         if (r.kind === 'nothing') r.kind = 'beer';
       }
@@ -164,15 +176,28 @@ export class SlotsGame implements Game {
     if (r.gain) p.stats.wins++;
     p.stats.bestGain = Math.max(p.stats.bestGain, r.gain);
     if (r.drink) this.drink(p, r.drink);
+    if (r.culsec) {
+      p.culSecToDrink++;
+      p.stats.culsecReceived++;
+    }
     const won = r.gain > 0;
     for (const [vid, v] of this.votes) {
       const ok = (v === 'win') === won;
       this.voteResults[vid] = ok;
       const voter = this.room.player(vid);
-      if (!ok && voter) this.drink(voter, this.room.scale(1));
+      // mauvais pronostic : 1 jeton en soft, rien à boire en mode alcool
+      if (!ok && voter && this.room.soft) this.drink(voter, this.room.scale(1));
+      // 3 bons pronostics d'affilée : 1 gorgée à distribuer (dans la cagnotte)
+      this.streak[vid] = ok ? (this.streak[vid] ?? 0) + 1 : 0;
+      if (this.streak[vid] >= 3 && voter) {
+        this.streak[vid] = 0;
+        this.cagnotte[vid] = (this.cagnotte[vid] ?? 0) + 1;
+        this.streakBonus.push(vid);
+        this.room.toast(`🔮 ${voter.name} : 3 bons pronos d'affilée ! +1 gorgée à distribuer`);
+      }
       this.room.fx(voter, ok ? 'win' : 'lose');
     }
-    this.room.fx(p, won ? 'win' : r.drink ? 'lose' : 'neutral');
+    this.room.fx(p, won ? 'win' : r.drink || r.culsec ? 'lose' : 'neutral');
     this.phase = 'result';
     this.doubleOffered = won && r.kind !== 'jackpot' && p.connected;
     if (this.doubleOffered) this.room.after(12000, () => this.endTurn(0), true);
@@ -246,7 +271,8 @@ export class SlotsGame implements Game {
       waitingVotes: this.phase === 'turn' ? this.waitingVotes() : [],
       reels: showReels ? this.last?.reels : null, tease: showReels ? this.last?.tease : false,
       spinMs: this.spinMs, spinElapsed: this.phase === 'spin' ? Date.now() - this.spinStartedAt : null,
-      result: revealed && this.last ? { label: this.last.label, kind: this.last.kind, gain: this.last.gain, drink: this.last.drink, stolenFrom: this.last.stolenFrom } : null,
+      result: revealed && this.last ? { label: this.last.label, kind: this.last.kind, gain: this.last.gain, drink: this.last.drink, culsec: !!this.last.culsec, stolenFrom: this.last.stolenFrom } : null,
+      streak: this.streak, streakBonus: revealed ? this.streakBonus : [],
       doubleOffered: this.doubleOffered, coin: this.phase === 'double' || this.phase === 'doubleResult' ? this.coin : null,
     };
   }
@@ -257,6 +283,7 @@ export class SlotsGame implements Game {
       phase: v.phase, active: v.active, isActive: p.id === v.active, round: v.round, rounds: this.rounds,
       turn: v.turn, totalTurns: v.totalTurns, myCagnotte: this.cagnotte[p.id] ?? 0,
       myVote: this.votes.get(p.id) ?? null, voteOk: this.voteResults[p.id] ?? null,
+      myStreak: this.streak[p.id] ?? 0, streakBonus: v.streakBonus.includes(p.id),
       waitingVotes: v.waitingVotes.length, canPull: v.waitingVotes.length === 0,
       result: v.result, doubleOffered: v.doubleOffered,
       coin: this.phase === 'doubleResult' ? this.coin : null,

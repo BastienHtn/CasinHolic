@@ -210,4 +210,5 @@ export function simulateShot(power: number, rnd: () => number): Shot {
 export const shotDuration = (s: { path: number[] }) => ((s.path.length / 2 - 1) / PACHI.fps) * 1000;
 
 /** Gorgées distribuées par le podium d'une manche : 1er 3, 2e 2, 3e 1. */
-export const PODIUM_SIPS = [3, 2, 1];
+/** Seul le meilleur score gagne : 1 gorgée à distribuer. */
+export const PODIUM_SIPS = [3];

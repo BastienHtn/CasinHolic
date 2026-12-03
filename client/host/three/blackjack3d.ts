@@ -281,7 +281,7 @@ export class Blackjack3DScene extends BlackjackScene {
   /** Pas de ralenti 2D (calque Pixi caché) : la 3D a le sien. */
   protected slowMo2D() {}
 
-  /** Ralenti 3D : la caméra plonge sur la carte, qui se retourne de plus en plus lentement, puis se pose. */
+  /** Ralenti 3D : la caméra plonge sur la carte, qui se relève vers la banque, se retourne de gauche à droite de plus en plus lentement, puis se pose. */
   private slowMo3D(m: THREE.Mesh, sl: CardSlot) {
     const t = this.target(sl);
     this.focus.set(t.x, 0.9, t.z);
@@ -290,8 +290,12 @@ export class Blackjack3DScene extends BlackjackScene {
     tl.to(this, { zk: 1, duration: 0.8, ease: 'power2.out' }, 0);
     tl.to(m.position, { x: t.x, z: t.z, duration: 0.8, ease: 'power2.out' }, 0);
     tl.to(m.position, { y: 0.9, duration: 0.8, ease: 'power2.out' }, 0);
-    tl.to(m.rotation, { y: -sl.rot, x: -0.9, duration: 0.8 }, 0);
-    tl.to(m.rotation, { z: 0, duration: 1.35, ease: 'expo.out', onComplete: () => sfx.slam() }, 0.8);
+    // la carte se relève côté croupier (bord du fond en haut) : son DOS fait face à la caméra, la face reste cachée
+    tl.to(m.rotation, { y: -sl.rot, x: 0.75, duration: 0.8 }, 0);
+    // puis elle se retourne de gauche à droite autour de son grand axe : jusqu'à la tranche vite,
+    // la face se découvre ensuite au ralenti
+    tl.to(m.rotation, { z: Math.PI / 2, duration: 0.45, ease: 'power1.in' }, 0.8);
+    tl.to(m.rotation, { z: 0, duration: 0.95, ease: 'power2.out', onComplete: () => sfx.slam() }, 1.25);
     tl.to(m.rotation, { x: 0, duration: 0.3 }, 2.25);
     tl.to(m.position, { y: t.y, duration: 0.3, ease: 'power2.in' }, 2.25);
     tl.to(this, { zk: 0, duration: 0.6, ease: 'power2.inOut' }, 2.3);

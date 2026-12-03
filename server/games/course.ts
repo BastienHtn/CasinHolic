@@ -3,7 +3,7 @@ import { rand, randInt, shuffle, weighted } from '../util.ts';
 import { clampInt, type Game, type Player, type Room } from './game.ts';
 
 const STEPS = 40; // plus de changements de rythme sur une course plus longue
-const WINNER_TIME = 16; // secondes
+const WINNER_TIME = 13; // secondes (chevaux plus rapides)
 
 interface Race { order: number[]; times: number[]; profiles: number[][]; duration: number }
 
@@ -19,18 +19,19 @@ export function generateRace(probs: number[]): Race {
   const times: number[] = new Array(HORSES.length);
   let t = WINNER_TIME;
   order.forEach((h, k) => {
-    if (k > 0) t += 0.12 + rand() * (k === 1 ? 0.35 : 0.8);
+    if (k > 0) t += 0.06 + rand() * (k === 1 ? 0.22 : 0.45); // arrivées serrées
     times[h] = t;
   });
-  const comeback = rand() < 0.55;
+  const comeback = rand() < 0.3; // remontée finale : quelques courses seulement
   const profiles = HORSES.map((_, h) => {
     const speeds: number[] = [];
-    let s = 0.8 + rand() * 0.5;
+    let s = 0.9 + rand() * 0.25;
     for (let j = 0; j < STEPS; j++) {
-      s = Math.max(0.45, Math.min(1.7, s + (rand() - 0.5) * 0.55));
+      // variations douces : le peloton reste groupé et les chevaux se disputent la tête
+      s = Math.max(0.75, Math.min(1.3, s + (rand() - 0.5) * 0.28));
       let v = s;
-      if (h === order[0] && comeback) v *= 0.7 + (0.7 * j) / STEPS; // remontée fantastique
-      if (h === order[order.length - 1] && !comeback && j < STEPS / 3) v *= 1.35; // le dernier part en trombe
+      if (h === order[0] && comeback) v *= 0.82 + (0.4 * j) / STEPS; // remontée fantastique
+      if (h === order[order.length - 1] && !comeback && j < STEPS / 3) v *= 1.15; // le dernier part en trombe
       speeds.push(v);
     }
     const total = speeds.reduce((a, b) => a + b, 0);
@@ -114,7 +115,8 @@ export class CourseGame implements Game {
         else this.outcome[id] = { give: this.room.win(p, b.amount * pay), drink: 0, culsec: 0 };
         this.room.fx(p, 'win');
       } else {
-        this.outcome[id] = { give: 0, drink: this.room.lose(p, b.amount), culsec: 0 };
+        // mauvais cheval : 1 gorgée quelle que soit la mise (mode alcool)
+        this.outcome[id] = { give: 0, drink: this.room.loseBet(p, b.amount, 1), culsec: 0 };
         this.room.fx(p, 'lose');
       }
     }
