@@ -10,6 +10,7 @@ import { avatarHtml } from '../../shared/avatars.ts';
 import { rulesFor } from '../shared/rules.ts';
 import { watchBuild } from '../shared/build.ts';
 import { applySoft } from '../shared/soft.ts';
+import { initGoldText } from '../shared/gold.ts';
 import { H, W, esc, type Scene } from './scenes/base.ts';
 import { RouletteScene } from './scenes/roulette.ts';
 import { SlotsScene } from './scenes/slots.ts';
@@ -665,3 +666,4 @@ if (isTvApp) document.documentElement.classList.add('tv-app');
 
 mountLogo($('#logo'));
 initPixi();
+initGoldText();

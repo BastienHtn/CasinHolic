@@ -286,3 +286,14 @@ main { flex: 1; width: 100%; padding: 14px 14px calc(28px + env(safe-area-inset-
 .rc-scale { width: max-content; flex: none; }
 .bj-susp { display: inline-block; font-family: var(--title); font-size: 24px; color: var(--gold); animation: pulse 1s infinite; }
 .pcard.back { background: repeating-linear-gradient(45deg, #8c1027 0 6px, #6a0c1e 6px 12px); border-color: #e8c56a; }
+
+/* Or poli (fausse réflexion) : dégradé fixe découpé dans les lettres, relief en drop-shadow. Titres colorés exclus. */
+:is(.gold-shine, .title, .pa-score, .stat-grid b, .bj-row > b, .gu-ask b):not([style*="color"]) {
+  background: linear-gradient(180deg, #fffbe8 0%, #ffe8a3 24%, #e5ae45 46%, #7d4f10 50%, #b98226 54%, #f3cf72 72%, #fff3c4 90%, #d9a646 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 1px 0 #c9962f) drop-shadow(0 1px 0 #6b4a10) drop-shadow(0 3px 4px rgba(0,0,0,.55));
+}
+.emo { -webkit-text-fill-color: initial; background: none; }

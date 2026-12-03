@@ -7,6 +7,7 @@ import { SICBO_BETS, diceTotal, isTriple } from '../../shared/sicbo.ts';
 import { PACHI } from '../../shared/pachinko.ts';
 import { diceHtml, dieHtml } from '../shared/die.ts';
 import { applySoft } from '../shared/soft.ts';
+import { initGoldText } from '../shared/gold.ts';
 import { BILLS, BOTTLES, QUICK_PRIZE, billsTotal, bottle } from '../../shared/quick.ts';
 import { billHtml, bundleHtml, glassHtml } from '../shared/quick-html.ts';
 import { watchBuild } from '../shared/build.ts';
@@ -1317,3 +1318,5 @@ document.addEventListener('click', (e) => {
 });
 
 render();
+
+initGoldText();
