@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+  <!-- Feutre / velours de tapis de jeu : fibres très fines (bruit serré, un peu étiré à l'horizontale comme le poil
+       couché du drap), réduites à de minuscules variations claires et sombres à peine visibles.
+       Tuile raccordable, rendue une fois puis répétée par le navigateur : aucun coût par image. -->
+  <filter id="f" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".85 .55" numOctaves="3" seed="4" stitchTiles="stitch" result="n"/>
+    <!-- fibres plus sombres -->
+    <feColorMatrix in="n" result="dark" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -.7 0 0 0 .34"/>
+    <!-- fibres qui accrochent la lumière (teinte vert pâle) -->
+    <feColorMatrix in="n" result="light" values="0 0 0 0 .75  0 0 0 0 1  0 0 0 0 .8  .6 0 0 0 -.34"/>
+    <feMerge><feMergeNode in="dark"/><feMergeNode in="light"/></feMerge>
+    <!-- intensité globale : très très léger -->
+    <feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer>
+  </filter>
+  <rect width="100%" height="100%" filter="url(#f)"/>
+</svg>
