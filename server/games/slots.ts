@@ -144,7 +144,7 @@ export class SlotsGame implements Game {
           const half = Math.ceil(Math.max(0, this.cagnotte[p.id]) / 2);
           this.cagnotte[p.id] -= half;
           r.drink = half ? 0 : 1;
-          r.label = half ? `TRIPLE CRÂNE ! ${p.name} perd la moitié de sa cagnotte (${half})` : `TRIPLE CRÂNE ! Cagnotte vide… −1 quand même`;
+          r.label = half ? `TRIPLE CRÂNE ! ${p.name} perd la moitié de sa cagnotte (${half})` : `TRIPLE CRÂNE ! Cagnotte vide… −1 quand même pour ${p.name}`;
         } else {
           // mode alcool : cul sec, et c'est tout (la cagnotte reste)
           r.culsec = true;
@@ -211,7 +211,7 @@ export class SlotsGame implements Game {
         this.streak[vid] = 0;
         this.cagnotte[vid] = (this.cagnotte[vid] ?? 0) + 1;
         this.streakBonus.push(vid);
-        this.room.toast(`🔮 ${voter.name} : 3 bons pronos d'affilée ! +1 gorgée à distribuer`);
+        this.room.toast(`🔮 ${voter.name} : 3 bons pronos d’affilée ! +1 gorgée à distribuer`);
       }
       this.room.fx(voter, ok ? 'win' : 'lose');
     }
@@ -230,14 +230,14 @@ export class SlotsGame implements Game {
       const g = this.last!.gain;
       if (this.coin) {
         this.cagnotte[p.id] += g;
-        this.room.toast(`🎲 Quitte ou double gagné ! ${p.name} : +${g} de plus`);
+        this.room.toast(`🎲 Quitte ou double gagné ! ${p.name} double son gain : +${g}`);
       } else {
         if (this.room.soft) this.cagnotte[p.id] -= g;
         else {
           this.cagnotte[p.id] = Math.max(0, this.cagnotte[p.id] - g);
           this.room.drinkRaw(p, g);
         }
-        this.room.toast(`🎲 Raté ! ${p.name} perd ses ${g} gorgées et les boit`);
+        this.room.toast(this.room.soft ? `🎲 Raté ! ${p.name} perd ses ${g} jeton${g > 1 ? 's' : ''}` : `🎲 Raté ! ${p.name} perd son gain et boit ${g} gorgée${g > 1 ? 's' : ''}`);
       }
       this.room.fx(p, this.coin ? 'win' : 'lose');
       this.phase = 'doubleResult';

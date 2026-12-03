@@ -240,7 +240,7 @@ function showBigQr() {
   const url = joinUrl();
   const el = document.createElement('div');
   el.className = 'qr-modal';
-  el.innerHTML = `<div class="panel"><h2 class="gold">Rejoins la table</h2><img alt="QR" /><div class="code">${state.code}</div><div class="url">${esc(url)}</div><div class="hint">Touche n'importe où pour fermer</div></div>`;
+  el.innerHTML = `<div class="panel"><h2 class="gold">Rejoins la table</h2><img alt="QR" /><div class="code">${state.code}</div><div class="url">${esc(url)}</div><div class="hint">Touche n’importe où pour fermer</div></div>`;
   el.onclick = () => el.remove();
   document.body.appendChild(el);
   qrFor(url).then((d) => ((el.querySelector('img') as HTMLImageElement).src = d));
@@ -484,7 +484,7 @@ async function renderLobby() {
         ${local && ips.length > 1 ? `<select id="ip-select">${ips.map((ip) => `<option ${ip === selectedIp ? 'selected' : ''}>${ip}</option>`).join('')}</select>` : ''}
         <div style="color:var(--muted);font-size:14px">Scanne le QR code ou ouvre l’adresse<br>sur ton téléphone (même Wi‑Fi).</div>
       </div>
-      <div class="panel players-card"><div class="hero-logo" id="hero-logo"></div><h2>Les joueurs <span class="gold" id="pcount"></span></h2><div class="players-grid" id="pgrid"></div></div>
+      <div class="panel players-card"><div class="hero-logo" id="hero-logo"></div><div class="players-grid" id="pgrid"></div></div>
       <div class="panel settings-card" id="settings"></div>
     </div>`;
     mountLogo($('#hero-logo'), { layout: 'col' });
@@ -502,10 +502,9 @@ async function renderLobby() {
     qr.dataset.url = url;
     qr.src = await qrFor(url);
   }
-  $('#pcount').textContent = s.players.length ? `(${s.players.length})` : '';
   $('#pgrid').innerHTML = s.players.length
     ? s.players.map((p: any) => `<div class="pbig ${p.connected ? '' : 'off'}" style="--c:${p.color};${p.connected ? '' : 'opacity:.4'}"><button class="kick" data-kick="${p.id}">✕</button><div class="av">${avatarHtml(p.avatar, p.color, 84)}</div><div class="nm" style="color:${p.color}">${esc(p.name)}</div></div>`).join('')
-    : '<div class="empty">Personne pour l’instant…<br>Sortez les téléphones ! 📱</div>';
+    : '<div class="empty">Personne pour le moment…<br>Utilisez le QR code pour vous connecter ! 📱</div>';
   document.querySelectorAll('[data-kick]').forEach((b) => ((b as HTMLElement).onclick = () => act('host:kick', { id: (b as HTMLElement).dataset.kick })));
   renderSettings();
 }

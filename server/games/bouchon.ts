@@ -125,7 +125,7 @@ export class BouchonGame implements Game {
       const p = this.room.player(id);
       if (p) this.outcome[id] = { give: 0, drink: this.room.lose(p, 1), bonus: false };
     }
-    if (this.noThumb.length) this.room.toast(`👎 Pas de pouce, pas de chocolat : ${this.noThumb.map((id) => this.room.player(id)?.name).join(', ')} boi(ven)t 1`);
+    if (this.noThumb.length) this.room.toast(`👎 Pas de pouce, pas de chocolat : ${this.noThumb.map((id) => this.room.player(id)?.name).join(', ')} ${this.noThumb.length > 1 ? 'boivent' : 'boit'} 1 gorgée`);
     this.room.after(early ? 5000 : 4500, () => this.room.distribute(() => (this.round < this.rounds ? this.nextRound() : this.room.gameDone())), true);
   }
 

@@ -159,7 +159,7 @@ export class Room {
       stats: newStats(),
     };
     this.players.push(p);
-    this.toast(`${p.name} s'installe à la table`);
+    this.toast(`${p.name} s’installe à la table`);
     return p;
   }
 
@@ -530,7 +530,7 @@ export class Room {
     this.lastActivity = Date.now();
     if (type === 'drank') {
       if (p.toDrink > 0 || p.culSecToDrink > 0) {
-        const parts = [p.toDrink ? `${p.toDrink} gorgée${p.toDrink > 1 ? 's' : ''}` : '', p.culSecToDrink ? `${p.culSecToDrink} cul${p.culSecToDrink > 1 ? 's' : ''} sec` : ''].filter(Boolean);
+        const parts = [p.toDrink ? `${p.toDrink} gorgée${p.toDrink > 1 ? 's' : ''}` : '', p.culSecToDrink ? `${p.culSecToDrink} cul${p.culSecToDrink > 1 ? 's secs' : ' sec'}` : ''].filter(Boolean);
         this.toast(`✅ ${p.name} a bu ${parts.join(' + ')}`);
         p.toDrink = 0;
         p.culSecToDrink = 0;
@@ -612,7 +612,7 @@ export class Room {
       titles: [
         { icon: '💥', title: 'Le Gros Coup', desc: 'gorgées distribuées d’un coup', ...best((p) => p.stats.bestGain) },
         { icon: '🍀', title: 'Le Chanceux', desc: 'gorgées distribuées', ...best((p) => p.stats.given) },
-        { icon: '🍺', title: "L'Assoiffé", desc: 'gorgées bues', ...best((p) => p.stats.drunk) },
+        { icon: '🍺', title: 'L’Assoiffé', desc: 'gorgées bues', ...best((p) => p.stats.drunk) },
         { icon: '🐦', title: 'Le Pigeon', desc: 'gorgées reçues des autres', ...best((p) => p.stats.received) },
         { icon: '🥃', title: 'Aimant à culs secs', desc: 'culs secs reçus', ...best((p) => p.stats.culsecReceived) },
       ].filter((t) => t.id),

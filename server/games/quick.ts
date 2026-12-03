@@ -71,7 +71,7 @@ abstract class QuickGame<T> implements Game {
       this.winMs = Date.now() - this.playStartedAt;
       this.wins[w.id] = (this.wins[w.id] ?? 0) + this.room.win(w, QUICK_PRIZE);
       this.room.fx(w, 'win');
-      this.room.toast(`⚡ ${w.name} est le plus rapide (${(this.winMs / 1000).toFixed(1)} s) : ${this.room.soft ? `+${QUICK_PRIZE} jetons` : `il distribue ${QUICK_PRIZE} gorgée${QUICK_PRIZE > 1 ? 's' : ''}`}`);
+      this.room.toast(`⚡ ${w.name} gagne en ${(this.winMs / 1000).toFixed(1)} s : ${this.room.soft ? `+${QUICK_PRIZE} jeton${QUICK_PRIZE > 1 ? 's' : ''}` : `${QUICK_PRIZE} gorgée${QUICK_PRIZE > 1 ? 's' : ''} à distribuer`}`);
     } else this.room.toast('⏱️ Personne n’a réussi à temps !');
     this.room.after(4800, () => (this.round < this.rounds ? this.next() : this.room.distribute(() => this.room.gameDone())), true);
   }

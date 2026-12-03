@@ -906,7 +906,7 @@ function pachinkoScreen(g: any): Screen {
       key: 'pa-wait' + JSON.stringify([g.round, g.activeId, g.myScore]),
       html: () => `${head}<div class="center" style="margin-top:24px"><div style="margin:8px 0">${active ? avatarHtml(active.avatar, active.color, 90) : ''}</div>
         <div class="title" style="color:${active?.color}">${esc(active?.name ?? '')}</div><p>lance ses billes… regarde la télé !</p>
-        ${g.played ? `<div class="verdict">Ton score : ${g.myScore} pts</div>` : g.waitCount ? `<p class="muted">Ton tour dans ${g.waitCount} joueur${g.waitCount > 1 ? 's' : ''}</p>` : ''}</div>`,
+        ${g.played ? `<div class="verdict">Ton score : ${g.myScore} pts</div>` : g.waitCount ? `<p class="muted">Encore ${g.waitCount} joueur${g.waitCount > 1 ? 's' : ''} avant toi</p>` : ''}</div>`,
     };
   }
   const r = g.result;
@@ -1077,11 +1077,11 @@ function barScreen(g: any): Screen {
   const head = header(g, `Cocktail ${g.round}/${g.rounds}`);
   const n: number = g.layers ?? g.target?.length ?? 3;
   if (g.phase === 'show')
-    return { key: `bar-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:40px"><div class="big-emoji">🧑</div><div class="title">${esc(g.customer ?? 'Un client')} réfléchit<span class="dots"><i>.</i><i>.</i><i>.</i></span></div><p class="muted">Sa commande s’affichera sur la TV 📺</p></div>` };
+    return { key: `bar-show-${g.round}`, html: () => `${head}<div class="center" style="margin-top:40px"><div class="big-emoji">🧑</div><div class="title">${esc(g.customer ?? 'Un client')} réfléchit<span class="dots"><i>.</i><i>.</i><i>.</i></span></div><p class="muted">Sa commande s’affichera sur la télé 📺</p></div>` };
   if (g.phase === 'result') return quickResult(g, head, g.target ? `<div style="margin-top:14px">${glassHtml(g.target, n, 60)}</div>` : '');
   return {
     key: `bar-play-${g.round}`,
-    html: () => `<div class="bar-top" id="bar-drop"><small class="bar-cust">🧑 ${esc(g.customer ?? '')} · ${n} couches · la commande est sur la TV 📺</small>
+    html: () => `<div class="bar-top" id="bar-drop"><small class="bar-cust">🧑 ${esc(g.customer ?? '')} · ${n} couches · la commande est sur la télé 📺</small>
         <div id="bar-glass"></div><button class="btn bar-empty" data-act="bar-empty">Vider 🗑️</button></div>
       <div class="bar-msg" id="bar-msg"></div>
       <div class="gu-hint">↑ Glisse une bouteille vers le verre pour verser (du bas vers le haut)</div>

@@ -83,7 +83,7 @@ const ALCOHOL: Partial<Record<GameId, RuleStep[]>> = {
       short: odds('Si ton pari sort, tu distribues :', [
         ['Petit, Grand, Pair, Impair', '1 🍺'],
         ['Un chiffre', '1 🍺 par dé'],
-        ['Un double (2 dés pareils)', '4 🍺'],
+        ['Un double (2 dés identiques)', '4 🍺'],
         ['Un total exact', '2 à 5 🍺'],
         ['Un triple, total 4 ou 17', 'CUL SEC'],
       ], 'Petit = total 4 à 10, Grand = 11 à 17. Ces 4 paris sont perdus si les 3 dés sont pareils.'),
@@ -184,9 +184,9 @@ export const RULES: Record<GameId, RuleStep[]> = {
       icon: '💰',
       title: 'Remplis ta cagnotte',
       short: odds('Ce que ton tirage met dans ta cagnotte :', [
-        ['3 symboles pareils', '+1 à +5 🍺'],
-        ['2 symboles pareils', '+1 🍺'],
-        ['777', 'tu voles ½ cagnotte du 1er'],
+        ['3 symboles identiques', '+1 à +5 🍺'],
+        ['2 symboles identiques', '+1 🍺'],
+        ['777', 'tu voles la moitié de la cagnotte du 1er'],
         ['🍺🍺 (2 ou 3 bières)', 'tu bois 1 🍺'],
         ['💀💀💀', 'CUL SEC'],
       ]),
@@ -218,7 +218,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '👆',
       title: 'Garde le pouce appuyé',
-      short: 'Pose ton pouce sur l’écran avant le départ (sinon 1 gorgée) et ne lâche pas : le multiplicateur monte (×1, ×2, ×5…).',
+      short: 'Pose ton pouce sur l’écran avant le départ (sinon tu bois 1 gorgée) et ne lâche pas : le multiplicateur monte (×1, ×2, ×5…).',
       visual: `<div class="rv">${phone('<div class="rv-thumb">👆</div><div class="rv-cap">appuie et tiens</div>')}${arrow()}${col('<div class="rv-mult">×1.00 <span>→</span> ×2.40 <span>→</span> ×4.10</div>', cap('la bouteille tremble de plus en plus'))}</div>`,
     },
     {
@@ -303,7 +303,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
       short: odds('Si ton pari sort, tu gagnes ta mise × :', [
         ['Petit, Grand, Pair, Impair', '×1'],
         ['Un chiffre', '×1 par dé'],
-        ['Un double (2 dés pareils)', '×4'],
+        ['Un double (2 dés identiques)', '×4'],
         ['Un total exact', '×2 à ×5'],
         ['Un triple, total 4 ou 17', `×${SOFT_CULSEC}`],
       ], 'Petit = total 4 à 10, Grand = 11 à 17. Ces 4 paris sont perdus si les 3 dés sont pareils.'),
@@ -380,8 +380,8 @@ export const RULES: Record<GameId, RuleStep[]> = {
   bar: [
     {
       icon: '🧑',
-      title: 'Regarde la commande sur la TV',
-      short: 'Le cocktail à servir s’affiche seulement sur la TV : des couches de couleur, à verser du BAS vers le HAUT.',
+      title: 'Regarde la commande sur la télé',
+      short: 'Le cocktail à servir s’affiche seulement sur la télé : des couches de couleur, à verser du BAS vers le HAUT.',
       visual: `<div class="rv">${col(big('🧑'), cap('« Comme ça, s’il vous plaît ! »'))}${arrow()}${col(glassHtml(['jus', 'rhum', 'curacao'], 3, 70), cap('orange → jaune → bleu'))}</div>`,
     },
     {
@@ -393,7 +393,7 @@ export const RULES: Record<GameId, RuleStep[]> = {
     {
       icon: '⚡',
       title: 'Le premier servi gagne',
-      short: `Le premier cocktail parfait DISTRIBUE ${QUICK_PRIZE} gorgée. Les autres : rien.`,
+      short: `Le premier à servir le cocktail parfait DISTRIBUE ${QUICK_PRIZE} gorgée. Les autres : rien.`,
       visual: `<div class="rv">${col(glassHtml(['coca', 'vodka', 'whisky', 'rhum'], 4, 60), win(`1er : tu DONNES ${QUICK_PRIZE} 🍺`))}${col(cap('les autres'), '<div class="rv-tag">rien</div>')}</div>`,
     },
   ],
@@ -404,9 +404,9 @@ const SOFT_STEPS: Partial<Record<GameId, Record<number, Partial<RuleStep>>>> = {
   slots: {
     1: {
       short: odds('Ce que donne ton tirage :', [
-        ['3 symboles pareils', '+1 à +5 en cagnotte'],
-        ['2 symboles pareils', '+1 en cagnotte'],
-        ['777', 'tu voles ½ cagnotte du 1er'],
+        ['3 symboles identiques', '+1 à +5 en cagnotte'],
+        ['2 symboles identiques', '+1 en cagnotte'],
+        ['777', 'tu voles la moitié de la cagnotte du 1er'],
         ['Chaque 🍺', '−1'],
         ['💀💀💀', '−½ cagnotte'],
       ]),

@@ -3,12 +3,12 @@
 export type GameId = 'roulette' | 'slots' | 'bouchon' | 'course' | 'blackjack' | 'sicbo' | 'pachinko' | 'guichet' | 'bar';
 
 export const GAME_INFO: Record<GameId, { name: string; icon: string; tagline: string; unit: string }> = {
-  roulette: { name: 'La Roulette', icon: '🎡', tagline: 'Misez vos gorgées, la bille décide.', unit: 'tours de roue' },
+  roulette: { name: 'La Roulette', icon: '🎡', tagline: 'Mise tes gorgées, la bille décide.', unit: 'tours de roue' },
   slots: { name: 'La Machine à sous', icon: '🎰', tagline: 'Chacun son tour, remplis ta cagnotte.', unit: 'tours par joueur' },
   bouchon: { name: 'Le Bouchon', icon: '🍾', tagline: 'Garde le pouce appuyé… lâche avant que ça saute !', unit: 'bouteilles' },
-  course: { name: 'La Course', icon: '🏇', tagline: 'Pariez sur le bon canasson.', unit: 'courses' },
+  course: { name: 'La Course', icon: '🏇', tagline: 'Parie sur le bon canasson.', unit: 'courses' },
   blackjack: { name: 'Le Black Jack', icon: '🃏', tagline: 'Approche-toi de 21 sans sauter… et bats la banque.', unit: 'mains' },
-  sicbo: { name: 'Le Sic Bo', icon: '🎲', tagline: 'Trois dés dans le gobelet : pariez sur le tirage.', unit: 'lancers' },
+  sicbo: { name: 'Le Sic Bo', icon: '🎲', tagline: 'Trois dés dans le gobelet : parie sur le tirage.', unit: 'lancers' },
   pachinko: { name: 'Le Pachinko', icon: '🔮', tagline: '10 billes, une seule molette : vise les tulipes.', unit: 'manches' },
   guichet: { name: 'Le Guichet', icon: '💵', tagline: 'Le croupier annonce une somme : le plus rapide à la payer gagne.', unit: 'sommes' },
   bar: { name: 'Le Bar', icon: '🍹', tagline: 'Un client commande un cocktail : sers-le le premier, dans le bon ordre.', unit: 'cocktails' },

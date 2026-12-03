@@ -46,7 +46,7 @@ const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/\btu la bois\b/g, 'tu la perds'],
   [/\bBOIS\b/g, 'PERDS'],
   [/\bbois\b/g, 'perds'],
-  [/boi\(ven\)t/g, 'perd(ent)'],
+  [/\bboivent\b/g, 'perdent'],
   [/\bboit la moitié\b/g, 'perd la moitié'],
   [/\bdonne (\d+)/g, '+$1'],
   [/\bboit (\d+)/g, '−$1'],

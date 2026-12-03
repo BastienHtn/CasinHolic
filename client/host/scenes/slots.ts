@@ -324,6 +324,7 @@ export class SlotsScene extends Scene {
           return p ? `<span title="${p.name}" style="${ok === false ? 'opacity:.35' : ''}">${avatarHtml(p.avatar, p.color, 30)}${ok === true ? '✅' : ''}${st ? `<small style="color:#ffcf4d">🔮${st}</small>` : ''}</span>` : '';
         })
         .join('');
+    const u = isSoft() ? '' : ' 🍺';
     const ranking = [...g.order]
       .sort((a: string, b: string) => g.cagnotte[b] - g.cagnotte[a])
       .map((id: string, i: number) => {
@@ -377,10 +378,10 @@ export class SlotsScene extends Scene {
       </div>
       <div class="hud-box pt" style="left:1215px;top:${120 + g.order.length * 36}px;width:360px">
         <div class="pt-sec win"><div class="pt-h">✅ GAINS · dans la cagnotte</div>
-          <div class="pt-row"><span>🍒🍒🍒</span><b>+1</b></div><div class="pt-row"><span>🍋🍋🍋</span><b>+2</b></div>
-          <div class="pt-row"><span>🔔🔔🔔</span><b>+3</b></div><div class="pt-row"><span>💎💎💎</span><b>+5</b></div>
-          <div class="pt-row"><span>2 identiques</span><b>+1</b></div></div>
-        <div class="pt-sec jack"><div class="pt-h">⭐ JACKPOT</div><div class="pt-row"><span class="seven">777</span><b>vole ½ cagnotte du leader</b></div></div>
+          <div class="pt-row"><span>🍒🍒🍒</span><b>+1${u}</b></div><div class="pt-row"><span>🍋🍋🍋</span><b>+2${u}</b></div>
+          <div class="pt-row"><span>🔔🔔🔔</span><b>+3${u}</b></div><div class="pt-row"><span>💎💎💎</span><b>+5${u}</b></div>
+          <div class="pt-row"><span>2 identiques</span><b>+1${u}</b></div></div>
+        <div class="pt-sec jack"><div class="pt-h">⭐ JACKPOT</div><div class="pt-row"><span class="seven">777</span><b>vole la moitié de la cagnotte du 1er</b></div></div>
         <div class="pt-sec lose"><div class="pt-h">❌ PERTES</div>
           ${isSoft() ? '<div class="pt-row"><span>🍺</span><b>−1 par 🍺, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>−½ cagnotte</b></div>' : '<div class="pt-row"><span>🍺🍺</span><b>bois 1, tout de suite</b></div><div class="pt-row"><span>💀💀💀</span><b>CUL SEC 🥃</b></div>'}</div>
       </div>
