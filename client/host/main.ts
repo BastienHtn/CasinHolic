@@ -87,10 +87,20 @@ const prof = { tick: 0, r3d: 0, pixi: 0, frames: 0 };
 let profShown = { tick: 0, r3d: 0, pixi: 0 };
 let skip3d = false;
 let zoom = 1; // taille de l'affichage (A− / A+), voir plus bas
+// Appli TV : en qualité LÉGER, l'appli affiche la page en 540p agrandi (4× moins de pixels à composer, voir
+// MainActivity). C'est la page qui choisit ; si le mode change, l'appli recharge la page d'elle-même.
+const tvBridge = (window as any).CasinholicTV as { isLowRes(): boolean; setLowRes(on: boolean): void } | undefined;
+const lowRes = !!tvBridge?.isLowRes?.();
+try {
+  tvBridge?.setLowRes?.(lite);
+} catch {}
 /** Pixels réellement calculés par pixel CSS : le zoom CSS ne change pas devicePixelRatio, on le compte nous-mêmes. */
 function pixelRatios() {
-  const phys = window.devicePixelRatio * zoom;
-  const r = lite
+  // en 540p, la page est affichée à l'échelle 0,5 : devicePixelRatio ne le voit pas
+  const phys = window.devicePixelRatio * (lowRes ? 0.5 : 1) * zoom;
+  const r = lowRes
+    ? { pixi: phys, three: phys } // la définition est déjà divisée par deux dans chaque sens
+    : lite
     ? { pixi: Math.max(0.5, phys * 0.6), three: Math.max(0.35, phys * 0.5) }
     : eco
       ? { pixi: Math.max(0.5, phys * 0.75), three: Math.max(0.4, phys * 0.6) }
@@ -703,7 +713,7 @@ setupDiag(() => {
     Textures: texturesBaked() ? `bitmap (${texturesBaked()} converties)` : 'SVG d’origine',
     'Rés. 3D': c3 ? `${c3.width}×${c3.height} px (échelle auto ${Math.round(autoRes.scale * 100)} %)` : '—',
     'Rés. 2D': cp ? `${cp.width}×${cp.height} px` : '—',
-    Écran: `${innerWidth}×${innerHeight} CSS · DPR ${devicePixelRatio} · zoom ${zoom.toFixed(2)} · ${screen.width}×${screen.height}`,
+    Écran: `${innerWidth}×${innerHeight} CSS · DPR ${devicePixelRatio}${lowRes ? ' · affichage 540p' : ''} · zoom ${zoom.toFixed(2)} · ${screen.width}×${screen.height}`,
     GPU: `${gpu.renderer} · WebGL ${gpu.webgl}${gpu.weak ? ' · faible' : ''}`,
     Appareil: `${navigator.hardwareConcurrency || '?'} cœurs · ${(navigator as any).deviceMemory ?? '?'} Go · Chrome ${chrome}${isTvApp ? ' · appli TV' : ''}`,
   };
