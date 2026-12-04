@@ -27,6 +27,7 @@ const CSS = `
 .cz-cell{height:100%;display:grid;place-items:center}
 .cz-cell svg{width:1.55em;height:1.55em;filter:drop-shadow(0 .06em .04em rgba(0,0,0,.35))}
 .cz-reel.spin .cz-strip{filter:blur(.04em)}
+.cz-cell img{display:block;width:2.17em;height:2.17em;margin:-.31em}
 .cz-window::after{content:'';position:absolute;left:.1em;right:.1em;top:50%;height:.07em;background:rgba(179,18,58,.55);pointer-events:none}
 .cz-window.win{animation:cz-glow .9s ease-out}
 .cz-tray{position:absolute;left:1.2em;right:1.2em;bottom:.55em;height:.75em;border-radius:.2em .2em .4em .4em;background:#2a0710;border:.1em solid #d8b15a}
@@ -72,7 +73,49 @@ function injectCss() {
 }
 
 const rnd = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-const cell = (s: Sym) => `<div class="cz-cell">${ICONS[s]}</div>`;
+
+// Symboles des rouleaux convertis UNE fois en images (ombre portée comprise, plus une version floue pour la rotation).
+// Avant, chaque lancer faisait recalculer à chaque image le flou de toute la bande (jusqu'à 22 symboles) et leurs
+// ombres en filtre : invisible sur PC, mais ça faisait chuter les images/s des petites TV pendant toute la rotation.
+// Le rendu est le même ; tant que les images ne sont pas prêtes, on garde les SVG et le flou CSS.
+type Baked = { sharp: string; blur: string };
+let baked: Record<Sym, Baked> | null = null;
+let baking = false;
+function bakeIcons() {
+  if (baking) return;
+  baking = true;
+  const S = 200; // taille du symbole dans l'image (px) ; 1,55 em à l'écran
+  const u = S / 1.55; // 1 em en px
+  const P = Math.round(0.2 * S); // marge pour l'ombre et le flou : image = 2,17 em, recentrée par marge négative
+  const W = S + 2 * P;
+  const toUrl = (c: HTMLCanvasElement) => new Promise<string>((res, rej) => c.toBlob((b) => (b ? res(URL.createObjectURL(b)) : rej()), 'image/png'));
+  (async () => {
+    const out = {} as Record<Sym, Baked>;
+    for (const s of SYMS) {
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ICONS[s].replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" `));
+      await img.decode();
+      const a = document.createElement('canvas');
+      a.width = a.height = W;
+      const ga = a.getContext('2d')!;
+      // = filter:drop-shadow(0 .06em .04em rgba(0,0,0,.35))
+      ga.shadowColor = 'rgba(0,0,0,.35)';
+      ga.shadowOffsetY = 0.06 * u;
+      ga.shadowBlur = 0.04 * u;
+      ga.drawImage(img, P, P, S, S);
+      const b = document.createElement('canvas');
+      b.width = b.height = W;
+      const gb = b.getContext('2d')!;
+      gb.filter = `blur(${0.04 * u}px)`; // = filter:blur(.04em) de la bande pendant la rotation
+      gb.drawImage(a, 0, 0);
+      out[s] = { sharp: await toUrl(a), blur: await toUrl(b) };
+    }
+    baked = out;
+  })().catch(() => {});
+}
+
+const cell = (s: Sym, blur = false) =>
+  baked ? `<div class="cz-cell"><img alt="" src="${baked[s][blur ? 'blur' : 'sharp']}"></div>` : `<div class="cz-cell">${ICONS[s]}</div>`;
 
 export interface LogoOptions {
   layout?: 'row' | 'col';
@@ -86,6 +129,7 @@ export interface LogoOptions {
 /** Monte le logo dans `host`. Renvoie une fonction pour l'arrêter. */
 export function mountLogo(host: HTMLElement, opts: LogoOptions = {}) {
   injectCss();
+  bakeIcons();
   const { layout = 'row', wordmark = true, every = 5000, jackpotChance = 0.22 } = opts;
   const start: Sym[] = ['beer', 'wine', 'soda'];
   host.innerHTML = `<div class="cz-logo ${layout === 'col' ? 'col' : ''}" role="img" aria-label="Casinholic">
@@ -139,10 +183,11 @@ export function mountLogo(host: HTMLElement, opts: LogoOptions = {}) {
       const strip = reel.querySelector('.cz-strip') as HTMLElement;
       const n = 9 + i * 4;
       const seq: Sym[] = [current[i], ...Array.from({ length: n }, () => rnd(SYMS)), result[i]];
-      strip.innerHTML = seq.map(cell).join('');
+      // images prêtes : symboles déjà floutés, pas de filtre ; sinon flou CSS de la bande
+      strip.innerHTML = seq.map((x) => cell(x, true)).join('');
       const h = reel.clientHeight;
       const dur = 750 + i * 320;
-      reel.classList.add('spin');
+      if (!baked) reel.classList.add('spin');
       const anim = strip.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-(seq.length - 1) * h}px)` }], {
         duration: dur,
         delay: 180,

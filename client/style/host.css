@@ -85,6 +85,7 @@ button { font-family: inherit; cursor: pointer; }
 /* ---------------------------------------------------------------- stage */
 #stage { grid-area: stage; position: relative; overflow: hidden; }
 #canvas, #canvas3d, #hud, #overlay { position: absolute; inset: 0; }
+#app.no-scene #canvas, #app.no-scene #canvas3d { visibility: hidden; } /* hors mini-jeu : canevas vides, en pause (main.ts) */
 #canvas3d { z-index: 0; pointer-events: none; }
 #canvas { z-index: 1; }
 #canvas3d.above { z-index: 2; }

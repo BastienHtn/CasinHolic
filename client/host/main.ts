@@ -140,11 +140,13 @@ async function initPixi() {
     prof.tick += t1 - t0;
     prof.r3d += performance.now() - t1;
     if (autoRes.feed(t.deltaMS, !!(stage3d && view))) layout();
+    if (scene) $('#app').classList.remove('no-scene'); // première image du jeu dessinée : on réaffiche les canevas
   });
   if (state) {
     sceneGame = null;
     render();
   }
+  if (!scene) pauseCanvases(true);
   window.addEventListener('resize', layout);
   new ResizeObserver(layout).observe($('#stage'));
   layout();
@@ -186,6 +188,19 @@ function setRenderMode(m: RenderMode) {
   else setScene(g);
 }
 
+/**
+ * Hors mini-jeu (salon, règles, événements, fin de soirée), les canevas 2D et 3D sont vides : on arrête leur boucle
+ * de rendu et on les masque. Sinon ils renvoyaient une image vide 30 à 60 fois par seconde, ce qui forçait le
+ * navigateur à recomposer tout l'écran à chaque fois (l'écran des règles tombait à 8 images/s sur une petite TV).
+ * Au retour d'un jeu, les canevas réapparaissent après la première image dessinée (voir la boucle).
+ */
+function pauseCanvases(idle: boolean) {
+  if (idle) $('#app').classList.add('no-scene');
+  if (!app.renderer) return; // Pixi pas encore prêt : initPixi s'en charge
+  if (idle) app.ticker.stop();
+  else app.ticker.start();
+}
+
 function setScene(game: GameId | null) {
   if (game === sceneGame) return;
   scene?.destroy();
@@ -193,6 +208,7 @@ function setScene(game: GameId | null) {
   sceneGame = game;
   world.removeChildren();
   hudInner.innerHTML = '';
+  pauseCanvases(!game);
   if (!game) return;
   const ctx = { player: (id: string) => players.get(id) };
   // la 3D n'est utilisée que si Pixi ET le moteur 3D sont prêts
