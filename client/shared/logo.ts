@@ -17,8 +17,13 @@ const CSS = `
 .cz-machine{position:relative;width:7.4em;height:7.2em;flex:none}
 .cz-shake{position:absolute;inset:0}
 .cz-top{position:absolute;left:.6em;right:1.5em;top:0;height:1.3em;border-radius:1.2em 1.2em .2em .2em;background:linear-gradient(180deg,#f7e2a3,#c99a3c);box-shadow:inset 0 -.12em 0 #8a6420;display:flex;align-items:center;justify-content:space-evenly;padding:0 .35em}
-.cz-top i{width:.34em;height:.34em;border-radius:50%;background:#fff6cf;box-shadow:0 0 .3em #ffe7a0;opacity:.45;transition:opacity .15s}
-.cz-top i.on{opacity:1}
+.cz-top i{width:.34em;height:.34em;border-radius:50%;background:#fff6cf;box-shadow:0 0 .3em #ffe7a0;opacity:.45;animation:cz-bulb .9s infinite}
+.cz-top i:nth-child(even){animation-delay:-.45s}
+/* ampoules qui chassent : animation CSS pure (avant, un minuteur changeait leurs classes toutes les 450 ms, ce qui
+   faisait redessiner tout le panneau autour du logo à chaque fois : très coûteux sur les petites TV) */
+@keyframes cz-bulb{0%{opacity:.45}16.7%,50%{opacity:1}66.7%,100%{opacity:.45}}
+/* rouleaux, levier, tremblement : couches permanentes, pour ne rien redessiner autour quand ils bougent */
+.cz-strip,.cz-arm,.cz-shake{will-change:transform}
 .cz-body{position:absolute;left:0;right:1.0em;top:1.15em;bottom:0;border-radius:.7em;background:linear-gradient(160deg,#a5162f 0%,#7a0c20 55%,#560614 100%);border:.16em solid #d8b15a;box-shadow:inset 0 .15em 0 rgba(255,255,255,.18),0 .25em .6em rgba(0,0,0,.45)}
 .cz-window{position:absolute;left:.42em;right:.42em;top:.55em;height:2.55em;border-radius:.35em;background:#2a0710;border:.12em solid #d8b15a;display:flex;gap:.14em;padding:.14em;box-shadow:inset 0 .2em .4em rgba(0,0,0,.6)}
 .cz-reel{position:relative;flex:1;overflow:hidden;border-radius:.2em;background:linear-gradient(180deg,#d9ccb0,#fffaf0 30%,#fffaf0 70%,#d9ccb0)}
@@ -60,7 +65,7 @@ const CSS = `
 .cz-top{box-shadow:inset 0 -.12em 0 #8a6420,inset 0 .08em 0 rgba(255,255,255,.55),0 0 .12em #ffd76a,0 0 .4em rgba(255,191,60,.6),.07em .05em 0 #a87b23,.14em .1em 0 #8a6420,.21em .15em 0 #6b4a10}
 .cz-top i{background:#fffbe6;box-shadow:0 0 .2em #fff,0 0 .45em #ffd76a,0 0 .8em #ffb52e}
 .cz-window{border-color:#fff1c4;box-shadow:inset .12em .25em .35em rgba(0,0,0,.75),0 0 .1em #ffd76a,0 0 .3em rgba(255,191,60,.7)}
-@media (prefers-reduced-motion: reduce){.cz-word b,.cz-word b i{animation:none}}
+@media (prefers-reduced-motion: reduce){.cz-word b,.cz-word b i,.cz-top i{animation:none}}
 @keyframes cz-glow{0%{box-shadow:inset 0 .2em .4em rgba(0,0,0,.6),0 0 0 rgba(255,210,94,0)}25%{box-shadow:inset 0 .2em .4em rgba(0,0,0,.6),0 0 .9em .2em rgba(255,210,94,.75)}100%{box-shadow:inset 0 .2em .4em rgba(0,0,0,.6),0 0 0 rgba(255,210,94,0)}}
 `;
 
@@ -150,19 +155,11 @@ export function mountLogo(host: HTMLElement, opts: LogoOptions = {}) {
   const reels = [...root.querySelectorAll('.cz-reel')] as HTMLElement[];
   const arm = root.querySelector('.cz-arm') as HTMLElement;
   const sparks = root.querySelector('.cz-sparks') as HTMLElement;
-  const bulbs = [...root.querySelectorAll('.cz-top i')] as HTMLElement[];
   let current = [...start];
   let alive = true;
   let timers: number[] = [];
   let loop = 0;
   const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
-
-  // ampoules qui chassent en continu
-  let b = 0;
-  const bulbTimer = window.setInterval(() => {
-    b++;
-    bulbs.forEach((el, i) => el.classList.toggle('on', (i + b) % 2 === 0));
-  }, 450);
 
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -237,7 +234,6 @@ export function mountLogo(host: HTMLElement, opts: LogoOptions = {}) {
   function stop() {
     alive = false;
     clearInterval(loop);
-    clearInterval(bulbTimer);
     timers.forEach(clearTimeout);
     timers = [];
   }

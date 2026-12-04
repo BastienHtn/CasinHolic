@@ -262,22 +262,37 @@ socket.on('live', (d: any) => (scene as any)?.onLive?.(d));
 const act = (type: string, data: any = {}) => socket.emit('host:action', { type, data });
 
 // ------------------------------------------------------------ rendu général
+// Le serveur envoie l'état plusieurs fois par seconde. Réécrire un bloc à l'identique oblige quand même le navigateur
+// à le redessiner (barre du haut, barre latérale, réglages…) : sur une petite TV, ça suffisait à faire chuter les
+// images/s sur tous les écrans. On n'écrit donc que ce qui a changé.
+const lastHtml = new WeakMap<Element, string>();
+/** Remplace le contenu si (et seulement si) il a changé. Renvoie true si on a réécrit. */
+function setHtml(el: Element, html: string) {
+  if (lastHtml.get(el) === html) return false;
+  lastHtml.set(el, html);
+  el.innerHTML = html;
+  return true;
+}
+function setText(el: Element, text: string) {
+  if (el.textContent !== text) el.textContent = text;
+}
 const ambience = createAmbience($('#stage'), { eco, lite });
 function render() {
   const s = state;
   $('#app').classList.toggle('lobby', s.mode === 'lobby');
   ambience.setActive(s.mode === 'lobby');
-  $('#room-chip').textContent = s.code;
+  setText($('#room-chip'), s.code);
   $('#skip').classList.toggle('hidden', !s.skippable);
   const t = s.table;
-  $('#table-info').innerHTML = t && s.mode !== 'lobby' && s.mode !== 'final'
+  setHtml($('#table-info'), t && s.mode !== 'lobby' && s.mode !== 'final'
     ? `Table <b>${t.index + 1}/${t.total}</b> · ${t.icon} <b>${t.name}</b>${t.happyHour ? '<span class="hh">HAPPY HOUR ×2</span>' : ''}`
-    : s.mode === 'lobby' ? 'En attente des joueurs…' : 'Fin de soirée';
+    : s.mode === 'lobby' ? 'En attente des joueurs…' : 'Fin de soirée');
   renderSidebar();
   const showGame = s.game && ['game', 'distribution', 'tableEnd'].includes(s.mode);
   setScene(showGame ? s.game.id : null);
   if (showGame && scene) scene.update(s);
-  $('#hud').style.opacity = s.mode === 'game' ? '1' : '0.25';
+  const hudOp = s.mode === 'game' ? '1' : '0.25';
+  if ($('#hud').style.opacity !== hudOp) $('#hud').style.opacity = hudOp;
   renderOverlay();
   requestAnimationFrame(fitOverlay);
 }
@@ -312,10 +327,11 @@ function showBigQr() {
 
 function renderSidebar() {
   const s = state;
-  if (s.mode === 'lobby') return ($('#sidebar').innerHTML = '');
+  if (s.mode === 'lobby') return void setHtml($('#sidebar'), '');
   const soft = !!s.settings.soft;
   const list = soft ? [...s.players].sort((a, b) => b.chips - a.chips) : [...s.players].sort((a, b) => b.toDrink + b.culSecToDrink * 5 - (a.toDrink + a.culSecToDrink * 5));
-  $('#sidebar').innerHTML =
+  const changed = setHtml(
+    $('#sidebar'),
     `<div class="side-title">${soft ? 'CLASSEMENT · JETONS' : 'À BOIRE MAINTENANT'}</div>` +
     list
       .map((p: any) => {
@@ -338,7 +354,9 @@ function renderSidebar() {
           <div class="badges">${badges}</div></div>`;
       })
       .join('') +
-    `<div class="side-qr" id="side-qr-box" tabindex="0" title="Agrandir le QR code"><img id="side-qr" alt="QR code" /><div>Rejoindre en cours de route<br><b>${s.code}</b> · touche pour agrandir</div></div>`;
+    `<div class="side-qr" id="side-qr-box" tabindex="0" title="Agrandir le QR code"><img id="side-qr" alt="QR code" /><div>Rejoindre en cours de route<br><b>${s.code}</b> · touche pour agrandir</div></div>`,
+  );
+  if (!changed) return;
   fillSideQr();
   $('#side-qr-box').onclick = showBigQr;
   $('#side-qr-box').onkeydown = (e) => (e.key === 'Enter' || e.key === ' ') && showBigQr();
@@ -348,10 +366,17 @@ function renderSidebar() {
  * Fenêtre du dessus (salon, distribution, fin de soirée…) : si elle ne tient pas en hauteur ou en largeur
  * dans la zone de jeu, on la réduit d'un cran au lieu de la couper.
  */
+let fitKey = '';
+let fitEl: Element | null = null;
 function fitOverlay() {
   const ov = $('#overlay');
   const el = ov.firstElementChild as HTMLElement | null;
   if (!el) return;
+  // déjà ajustée pour ce contenu et cette taille : on ne remesure pas (remesurer force un recalcul de la page)
+  const key = `${ov.clientWidth}x${ov.clientHeight}:${el.innerHTML.length}`;
+  if (el === fitEl && key === fitKey) return;
+  fitEl = el;
+  fitKey = key;
   el.style.zoom = '1';
   const ratio = Math.min(1, (ov.clientHeight - 16) / el.scrollHeight, (ov.clientWidth - 16) / el.scrollWidth);
   if (ratio < 0.999) el.style.zoom = String(Math.max(0.5, Math.floor(ratio * 100) / 100));
@@ -437,8 +462,8 @@ function updateIntroReady() {
   if (!el || state.mode !== 'intro') return;
   const connected = state.players.filter((p: any) => p.connected);
   const ready = new Set(state.ready ?? []);
-  el.innerHTML = `<div class="lbl">Appuie sur <b>PRÊT</b> sur ton téléphone · <b>${connected.filter((p: any) => ready.has(p.id)).length} / ${connected.length}</b> · le jeu démarre quand tout le monde est prêt</div>
-    <div class="who">${connected.map((p: any) => `<div class="rd ${ready.has(p.id) ? 'ok' : ''}">${avatarHtml(p.avatar, p.color, 54)}<span>${esc(p.name)}</span></div>`).join('')}</div>`;
+  setHtml(el, `<div class="lbl">Appuie sur <b>PRÊT</b> sur ton téléphone · <b>${connected.filter((p: any) => ready.has(p.id)).length} / ${connected.length}</b> · le jeu démarre quand tout le monde est prêt</div>
+    <div class="who">${connected.map((p: any) => `<div class="rd ${ready.has(p.id) ? 'ok' : ''}">${avatarHtml(p.avatar, p.color, 54)}<span>${esc(p.name)}</span></div>`).join('')}</div>`);
 }
 
 function tag(id: string, big = false) {
@@ -560,16 +585,16 @@ async function renderLobby() {
     };
     gsap.from('.lobby-wrap .panel', { y: 40, opacity: 0, stagger: 0.1, duration: 0.5 });
   }
-  $('#join-url').textContent = url;
+  setText($('#join-url'), url);
   const qr = $('#qr') as HTMLImageElement;
   if (qr.dataset.url !== url) {
     qr.dataset.url = url;
     qr.src = await qrFor(url);
   }
-  $('#pgrid').innerHTML = s.players.length
+  const gridChanged = setHtml($('#pgrid'), s.players.length
     ? s.players.map((p: any) => `<div class="pbig ${p.connected ? '' : 'off'}" style="--c:${p.color};${p.connected ? '' : 'opacity:.4'}"><button class="kick" data-kick="${p.id}">✕</button><div class="av">${avatarHtml(p.avatar, p.color, 84)}</div><div class="nm" style="color:${p.color}">${esc(p.name)}</div></div>`).join('')
-    : '<div class="empty">Personne pour le moment…<br>Utilisez le QR code pour vous connecter ! 📱</div>';
-  document.querySelectorAll('[data-kick]').forEach((b) => ((b as HTMLElement).onclick = () => act('host:kick', { id: (b as HTMLElement).dataset.kick })));
+    : '<div class="empty">Personne pour le moment…<br>Utilisez le QR code pour vous connecter ! 📱</div>');
+  if (gridChanged) document.querySelectorAll('[data-kick]').forEach((b) => ((b as HTMLElement).onclick = () => act('host:kick', { id: (b as HTMLElement).dataset.kick })));
   renderSettings();
 }
 
@@ -579,7 +604,7 @@ function renderSettings() {
   const focused = document.activeElement as HTMLElement | null;
   if (focused && el.contains(focused) && focused.tagName === 'INPUT' && focused.getAttribute('type') === 'number') return;
   const soft = !!st.soft;
-  el.innerHTML = `<h2 class="gold">La soirée</h2>
+  const html = `<h2 class="gold">La soirée</h2>
     <div class="seg mode-seg" data-nosoft><button data-mode="classic" class="${soft ? '' : 'on'}">🍺 Classique<br><small>on boit, on distribue</small></button><button data-mode="soft" class="${soft ? 'on' : ''}">💰 Soft<br><small>sans alcool, aux jetons</small></button></div>
     <div class="games-list">${st.tables.map((t: any) => `<div class="set-row ${t.enabled ? '' : 'off'}"><span class="ic">${GAME_INFO[t.game as GameId].icon}</span>
       <span class="lbl">${GAME_INFO[t.game as GameId].name}<small>${GAME_INFO[t.game as GameId].unit}</small></span>
@@ -589,6 +614,7 @@ function renderSettings() {
     <div class="set-row"><span class="ic">🎲</span><span class="lbl">Événements surprise<small>Happy Hour, Tournée, Vengeance…</small></span><input type="checkbox" ${st.events ? 'checked' : ''} id="ev" /></div>`}
     <button class="big-btn" id="start" ${state.players.filter((p: any) => p.connected).length < 2 ? 'disabled' : ''}>Lancer la soirée</button>
     <div style="text-align:center;color:var(--muted);font-size:13px">2 joueurs minimum${soft ? '' : ' · L’abus d’alcool est dangereux, buvez de l’eau entre les tables 💧'}</div>`;
+  if (!setHtml(el, html)) return; // rien de changé : on garde les éléments (et leurs écouteurs) en place
   const send = () => {
     const tables = st.tables.map((t: any) => ({
       game: t.game,

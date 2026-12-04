@@ -8,7 +8,7 @@
       // On garde la mise en page pleine définition en largeur CSS : la page s'affiche à l'échelle 0,5.
       try {
         var tv = window.CasinholicTV;
-        if (tv && tv.isLowRes()) document.querySelector('meta[name=viewport]').setAttribute('content', 'width=' + tv.viewportWidth());
+        if (tv && tv.isLowRes()) document.querySelector('meta[name=viewport]').setAttribute('content', 'width=' + tv.viewportWidth() + ', initial-scale=0.5, minimum-scale=0.5, maximum-scale=0.5, user-scalable=no');
       } catch (e) {}
     </script>
     <title>Casinholic – Écran principal</title>

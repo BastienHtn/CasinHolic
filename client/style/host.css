@@ -75,7 +75,7 @@ button { font-family: inherit; cursor: pointer; }
 #room-chip { font-family: var(--title); font-size: 22px; letter-spacing: 3px; background: linear-gradient(180deg, #f7e2a3, var(--gold) 50%, var(--gold-dark)); color: #2a1500; padding: 5px 14px; border-radius: 10px; border: 1px solid #fff3c4; }
 .icon-btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: var(--ink); border-radius: 10px; height: 38px; min-width: 38px; font-size: 18px; }
 .icon-btn:hover { background: rgba(255,255,255,.18); }
-#timer { position: relative; width: 44px; height: 44px; }
+#timer { position: relative; width: 44px; height: 44px; will-change: transform; } /* couche à part : le décompte ne redessine pas toute la barre */
 #timer svg { width: 44px; height: 44px; transform: rotate(-90deg); }
 #timer circle { fill: none; stroke: rgba(255,255,255,.15); stroke-width: 4; }
 #timer #timer-ring { stroke: var(--gold); stroke-dasharray: 106.8; transition: stroke-dashoffset .25s linear; }
