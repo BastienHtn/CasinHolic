@@ -13,6 +13,7 @@ import { applySoft } from '../shared/soft.ts';
 import { initGoldText } from '../shared/gold.ts';
 import { createAmbience } from './ambience.ts';
 import { AutoRes, gpuInfo, setupDiag } from './perf.ts';
+import { bakeTextures, setTextureMode, texturesBaked } from './textures.ts';
 import { H, W, esc, type Scene } from './scenes/base.ts';
 import { RouletteScene } from './scenes/roulette.ts';
 import { SlotsScene } from './scenes/slots.ts';
@@ -79,6 +80,8 @@ const eco = quality !== 'hd'; // le profil léger inclut tout le profil éco
 if (eco) document.documentElement.classList.add('eco');
 if (lite) document.documentElement.classList.add('lite');
 const autoRes = new AutoRes(eco ? 30 : 60, lite ? 0.55 : 0.5);
+// petite TV : textures SVG à filtres converties une fois en image bitmap (sinon recalculées à chaque redessin)
+if (eco) void bakeTextures();
 // temps de calcul par image (affichés par le compteur de diagnostic) et expérience en cours
 const prof = { tick: 0, r3d: 0, pixi: 0, frames: 0 };
 let profShown = { tick: 0, r3d: 0, pixi: 0 };
@@ -681,6 +684,7 @@ setupDiag(() => {
     Rendu: `${renderMode.toUpperCase()}${stage3d ? '' : ' (3D indisponible)'} · qualité ${Q_LABEL[quality]}${localStorage.getItem(QUALITY_KEY) ? '' : ' (auto)'}`,
     'Calcul/img': `${(profShown.tick + profShown.r3d + profShown.pixi).toFixed(1)} ms (jeu ${profShown.tick.toFixed(1)} · 3D ${profShown.r3d.toFixed(1)} · 2D ${profShown.pixi.toFixed(1)})`,
     'Scène 3D': ri ? `${ri.render.calls} dessins · ${Math.round(ri.render.triangles / 1000)}k triangles · ${ri.memory.textures} textures` : '—',
+    Textures: texturesBaked() ? `bitmap (${texturesBaked()} converties)` : 'SVG d’origine',
     'Rés. 3D': c3 ? `${c3.width}×${c3.height} px (échelle auto ${Math.round(autoRes.scale * 100)} %)` : '—',
     'Rés. 2D': cp ? `${cp.width}×${cp.height} px` : '—',
     Écran: `${innerWidth}×${innerHeight} CSS · DPR ${devicePixelRatio} · zoom ${zoom.toFixed(2)} · ${screen.width}×${screen.height}`,
@@ -693,6 +697,8 @@ setupDiag(() => {
   cssExp('sans 2D (Pixi)', '#canvas{display:none !important}', (on) => (world.renderable = !on)),
   cssExp('sans 3D', '#canvas3d{display:none !important}', (on) => (skip3d = on)),
   cssExp('sans interface (HUD, barres)', '#hud,#topbar,#sidebar,#overlay{visibility:hidden !important}'),
+  { name: 'textures SVG d’origine', on: () => setTextureMode('svg'), off: () => setTextureMode('bitmap') },
+  { name: 'sans textures (cuir, feutre)', on: () => setTextureMode('aucune'), off: () => setTextureMode('bitmap') },
   cssExp('2D et 3D seules', '#app{background:#0b3a22 !important}#hud,#topbar,#sidebar,#overlay{visibility:hidden !important}'),
 ]);
 // ---- volumes (musique d'ambiance / effets), mémorisés sur cet écran

@@ -12,14 +12,17 @@
   --panel: linear-gradient(180deg, rgba(28, 10, 14, .93), rgba(12, 5, 8, .93));
   /* grain de cuir léger, posé par-dessus le fond des encarts */
   --leather: url('./leather.svg');
+  /* textures du tapis (converties en image bitmap au démarrage sur petite TV, voir client/host/textures.ts) */
+  --tex-felt: url('./felt.svg');
+  --tex-suits: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23ffffff' fill-opacity='.035' font-family='serif' font-size='34'%3E%3Ctext x='18' y='48'%3E%E2%99%A0%3C/text%3E%3Ctext x='108' y='48'%3E%E2%99%A5%3C/text%3E%3Ctext x='63' y='138'%3E%E2%99%A6%3C/text%3E%3Ctext x='153' y='138'%3E%E2%99%A3%3C/text%3E%3C/g%3E%3C/svg%3E");
   --title: 'Righteous', 'Trebuchet MS', system-ui, sans-serif;
   --deco: 'Limelight', 'Righteous', serif;
   --text: 'Josefin Sans', 'Segoe UI', system-ui, sans-serif;
   --felt-bg: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 35%, rgba(0,0,0,.55) 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23ffffff' fill-opacity='.035' font-family='serif' font-size='34'%3E%3Ctext x='18' y='48'%3E%E2%99%A0%3C/text%3E%3Ctext x='108' y='48'%3E%E2%99%A5%3C/text%3E%3Ctext x='63' y='138'%3E%E2%99%A6%3C/text%3E%3Ctext x='153' y='138'%3E%E2%99%A3%3C/text%3E%3C/g%3E%3C/svg%3E"),
+    var(--tex-suits),
     repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 12px),
     repeating-linear-gradient(-45deg, rgba(0,0,0,.06) 0 1px, transparent 1px 12px),
-    url('./felt.svg'), /* grain de feutre très léger, sous le quadrillage et les symboles */
+    var(--tex-felt), /* grain de feutre très léger, sous le quadrillage et les symboles */
     radial-gradient(ellipse at 45% 35%, #17643f 0%, var(--felt) 45%, var(--felt-dark) 100%);
 }
 * { box-sizing: border-box; }
