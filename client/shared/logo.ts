@@ -50,8 +50,8 @@ const CSS = `
 .cz-stick{box-shadow:.05em .04em 0 #5a5a5a}
 .cz-knob{box-shadow:.05em .06em 0 #5a0714,.1em .12em .15em rgba(0,0,0,.45)}
 /* enseigne néon : tubes presque blancs, halo coloré, petit grésillement de temps en temps */
-.cz-word{color:#fff4d6;letter-spacing:.06em;text-shadow:0 0 .03em #fff,0 0 .08em #ffe08a,0 0 .18em #ffbf3c,0 0 .38em #ff9d1e,0 0 .7em rgba(255,140,20,.8),0 0 1.2em rgba(255,120,0,.55),0 0 2em rgba(255,110,0,.35)}
-.cz-word b{color:#ffe6ee;text-shadow:0 0 .03em #fff,0 0 .08em #ff8fb0,0 0 .18em #ff3d75,0 0 .38em #ff1659,0 0 .7em rgba(255,20,90,.8),0 0 1.2em rgba(255,0,80,.55),0 0 2em rgba(255,0,80,.35);animation:cz-flick 7s linear infinite}
+.cz-word{color:#fff4d6;letter-spacing:.06em;text-shadow:0 0 .03em #fff,0 0 .08em #ffe08a,.012em .012em 0 #ffd36a,.024em .022em 0 #c98a2a,.036em .032em 0 #a06a18,.048em .042em 0 #7a4c10,.06em .052em 0 #55340a,.08em .07em .06em rgba(0,0,0,.55),0 0 .18em #ffbf3c,0 0 .38em #ff9d1e,0 0 .7em rgba(255,140,20,.8),0 0 1.2em rgba(255,120,0,.55),0 0 2em rgba(255,110,0,.35)}
+.cz-word b{color:#ffe6ee;text-shadow:0 0 .03em #fff,0 0 .08em #ff8fb0,.012em .012em 0 #ff7aa0,.024em .022em 0 #c8164a,.036em .032em 0 #9a0c36,.048em .042em 0 #730826,.06em .052em 0 #4e0418,.08em .07em .06em rgba(0,0,0,.55),0 0 .18em #ff3d75,0 0 .38em #ff1659,0 0 .7em rgba(255,20,90,.8),0 0 1.2em rgba(255,0,80,.55),0 0 2em rgba(255,0,80,.35);animation:cz-flick 7s linear infinite}
 .cz-word b i{font-style:normal;animation:cz-flick2 11s linear infinite}
 @keyframes cz-flick{0%,90%,100%{opacity:1}91%{opacity:.35}91.6%{opacity:1}92.4%{opacity:.5}93%{opacity:1}}
 @keyframes cz-flick2{0%,60%,100%{opacity:1}61%{opacity:.25}62%{opacity:.9}63.5%{opacity:.3}64%{opacity:1}}
@@ -98,7 +98,7 @@ export function mountLogo(host: HTMLElement, opts: LogoOptions = {}) {
       <div class="cz-lever"><div class="cz-lever-base"></div><div class="cz-arm"><div class="cz-stick"></div><div class="cz-knob"></div></div></div>
       <div class="cz-sparks"></div>
     </div></div>
-    ${wordmark ? '<div class="cz-word">CASIN<b>HOL<i>I</i>C</b></div>' : ''}
+    ${wordmark ? '<div class="cz-word">CA$IN<b>HOL<i>I</i>C</b></div>' : ''}
   </div>`;
   const root = host.querySelector('.cz-logo') as HTMLElement;
   const shake = root.querySelector('.cz-shake') as HTMLElement;

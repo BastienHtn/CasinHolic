@@ -297,3 +297,13 @@ main { flex: 1; width: 100%; padding: 14px 14px calc(28px + env(safe-area-inset-
   filter: drop-shadow(0 1px 0 #c9962f) drop-shadow(0 1px 0 #6b4a10) drop-shadow(0 3px 4px rgba(0,0,0,.55));
 }
 .emo { -webkit-text-fill-color: initial; background: none; }
+
+/* Verre liquide : boutons non activés en verre gris clair, transparent et dépoli (flou de ce qui est dessous),
+   plat : teinte uniforme, sans reflet ni dégradé, fin liseré clair */
+.btn:not(.gold):not(.pink):not(.green):not(.bj-hit):not(.bj-stand), .tabs button:not(.on), .amounts button:not(.on), .stepper button:not(.plus), .horse:not(.on) {
+  background: rgba(236,236,240,.26);
+  backdrop-filter: blur(7px) saturate(1.4) brightness(1.08);
+  -webkit-backdrop-filter: blur(7px) saturate(1.4) brightness(1.08);
+  box-shadow: none;
+}
+.btn:not(.gold):not(.pink):not(.green):not(.bj-hit):not(.bj-stand) { border: 1px solid rgba(255,255,255,.28); }

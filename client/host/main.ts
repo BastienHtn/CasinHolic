@@ -11,6 +11,7 @@ import { rulesFor } from '../shared/rules.ts';
 import { watchBuild } from '../shared/build.ts';
 import { applySoft } from '../shared/soft.ts';
 import { initGoldText } from '../shared/gold.ts';
+import { createAmbience } from './ambience.ts';
 import { H, W, esc, type Scene } from './scenes/base.ts';
 import { RouletteScene } from './scenes/roulette.ts';
 import { SlotsScene } from './scenes/slots.ts';
@@ -201,9 +202,11 @@ socket.on('live', (d: any) => (scene as any)?.onLive?.(d));
 const act = (type: string, data: any = {}) => socket.emit('host:action', { type, data });
 
 // ------------------------------------------------------------ rendu général
+const ambience = createAmbience($('#stage'), { eco });
 function render() {
   const s = state;
   $('#app').classList.toggle('lobby', s.mode === 'lobby');
+  ambience.setActive(s.mode === 'lobby');
   $('#room-chip').textContent = s.code;
   $('#skip').classList.toggle('hidden', !s.skippable);
   const t = s.table;

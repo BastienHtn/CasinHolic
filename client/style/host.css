@@ -556,3 +556,22 @@ html.eco #topbar { box-shadow: inset 0 1px 0 rgba(255,220,200,.25), 0 2px 0 #fff
 /* Qualité éco : une seule ombre */
 html.eco :is(.gold-shine, h1.gold, h2.gold, .board h1, .i2-head h1, .intro h1, .dist h1, .hud-title, .settings-card h2, .join-card h2,
     .join-card .code, .qr-modal .code, .pa-big, .rank-row .pos, .title-card h3, .tot):not([style*="color"]) { filter: drop-shadow(0 2px 0 #5a3e0c); }
+
+/* Verre liquide : les boutons non activés sont un verre gris clair, transparent et dépoli (le cuir dessous est flouté),
+   plat (teinte uniforme, sans reflet ni dégradé), avec un fin liseré clair. En éco : pas de flou, juste le verre clair. */
+.seg button:not(.on) {
+  background: rgba(236,236,240,.26);
+  backdrop-filter: blur(7px) saturate(1.4) brightness(1.08);
+  -webkit-backdrop-filter: blur(7px) saturate(1.4) brightness(1.08);
+  border-color: rgba(255,255,255,.28);
+  box-shadow: none;
+}
+.big-btn:disabled {
+  filter: none; opacity: 1;
+  background: rgba(236,236,240,.26);
+  backdrop-filter: blur(7px) saturate(1.4) brightness(1.08);
+  -webkit-backdrop-filter: blur(7px) saturate(1.4) brightness(1.08);
+  border-color: rgba(255,255,255,.28); color: rgba(246,236,216,.6); text-shadow: none;
+  box-shadow: none;
+}
+html.eco .seg button:not(.on), html.eco .big-btn:disabled { backdrop-filter: none; -webkit-backdrop-filter: none; }
