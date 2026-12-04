@@ -10,7 +10,7 @@ let tracks: string[] = [];
 let idx = 0;
 let volume = 0; // volume voulu (0..1), déjà « perceptuel »
 let started = false;
-let fadeRaf = 0;
+let fadeTimer = 0;
 let retry = 0;
 
 /** Volume perçu : le curseur 0–100 % suit une courbe quadratique (30 % ≈ fond discret). */
@@ -27,14 +27,16 @@ function savedPos(): { i: number; t: number } | null {
 
 function fadeTo(target: number, ms = FADE_MS) {
   if (!el) return;
-  cancelAnimationFrame(fadeRaf);
+  clearTimeout(fadeTimer);
   const from = el.volume;
   const t0 = performance.now();
+  // minuterie plutôt que requestAnimationFrame : celui-ci s'arrête quand la page n'est pas affichée
+  // (onglet en arrière-plan, WebView masquée), et la musique restait alors bloquée à un volume quasi nul
   const step = () => {
     if (!el) return;
     const k = Math.min(1, (performance.now() - t0) / ms);
     el.volume = from + (target - from) * k;
-    if (k < 1) fadeRaf = requestAnimationFrame(step);
+    if (k < 1) fadeTimer = window.setTimeout(step, 50);
   };
   step();
 }
@@ -60,11 +62,16 @@ function play() {
 }
 
 async function init() {
-  try {
-    const r = await fetch('/api/music');
-    tracks = ((await r.json()).tracks ?? []) as string[];
-  } catch {
-    tracks = [];
+  // la liste des morceaux : on réessaie quelques fois si le serveur ne répond pas (réveil de l'hébergement, Wi-Fi…),
+  // sinon la musique ne démarrait jamais de la session
+  for (let i = 0; i < 6 && !tracks.length; i++) {
+    try {
+      const r = await fetch('/api/music');
+      tracks = ((await r.json()).tracks ?? []) as string[];
+    } catch {
+      tracks = [];
+    }
+    if (!tracks.length) await new Promise((res) => setTimeout(res, 5000));
   }
   if (!tracks.length) return;
   el = new Audio();
@@ -109,7 +116,7 @@ export function setMusicVolume(v: number) {
   volume = v;
   if (!el || !started) return;
   if (!v) {
-    cancelAnimationFrame(fadeRaf);
+    clearTimeout(fadeTimer);
     el.volume = 0;
     el.pause();
   } else if (el.paused && el.src) play();

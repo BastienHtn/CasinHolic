@@ -12,6 +12,7 @@ import { watchBuild } from '../shared/build.ts';
 import { applySoft } from '../shared/soft.ts';
 import { initGoldText } from '../shared/gold.ts';
 import { createAmbience } from './ambience.ts';
+import { AutoRes, gpuInfo, setupDiag } from './perf.ts';
 import { H, W, esc, type Scene } from './scenes/base.ts';
 import { RouletteScene } from './scenes/roulette.ts';
 import { SlotsScene } from './scenes/slots.ts';
@@ -64,18 +65,31 @@ let stage3dError = '';
 
 // Qualité : « éco » pour les petits processeurs graphiques (Google TV, boîtiers Android) —
 // moins de pixels calculés, pas d'anticrénelage ni d'ombres, 30 images/s.
-type Quality = 'hd' | 'eco';
+// « léger » (TV légère) pour les plus faibles (puce graphique d'entrée de gamme détectée) : éco + encore moins de pixels
+// et les décors animés coupés. La résolution 3D s'adapte ensuite toute seule aux images/s réellement obtenues.
+type Quality = 'hd' | 'eco' | 'lite';
 const QUALITY_KEY = 'casinholic-quality';
 const isTvApp = /CasinholicTV/.test(navigator.userAgent);
+const gpu = gpuInfo();
 const quality: Quality =
-  (localStorage.getItem(QUALITY_KEY) as Quality) || (isTvApp || (/Android/.test(navigator.userAgent) && (navigator.hardwareConcurrency || 8) <= 4) ? 'eco' : 'hd');
-const eco = quality === 'eco';
+  (localStorage.getItem(QUALITY_KEY) as Quality) ||
+  (gpu.weak ? 'lite' : isTvApp || (/Android/.test(navigator.userAgent) && (navigator.hardwareConcurrency || 8) <= 4) ? 'eco' : 'hd');
+const lite = quality === 'lite';
+const eco = quality !== 'hd'; // le profil léger inclut tout le profil éco
 if (eco) document.documentElement.classList.add('eco');
+if (lite) document.documentElement.classList.add('lite');
+const autoRes = new AutoRes(eco ? 30 : 60, lite ? 0.55 : 0.5);
 let zoom = 1; // taille de l'affichage (A− / A+), voir plus bas
 /** Pixels réellement calculés par pixel CSS : le zoom CSS ne change pas devicePixelRatio, on le compte nous-mêmes. */
 function pixelRatios() {
   const phys = window.devicePixelRatio * zoom;
-  return eco ? { pixi: Math.max(0.5, phys * 0.75), three: Math.max(0.4, phys * 0.6) } : { pixi: Math.min(2 * zoom, phys), three: Math.min(1.75 * zoom, phys) };
+  const r = lite
+    ? { pixi: Math.max(0.5, phys * 0.6), three: Math.max(0.35, phys * 0.5) }
+    : eco
+      ? { pixi: Math.max(0.5, phys * 0.75), three: Math.max(0.4, phys * 0.6) }
+      : { pixi: Math.min(2 * zoom, phys), three: Math.min(1.75 * zoom, phys) };
+  r.three *= autoRes.scale; // résolution adaptative (voir perf.ts)
+  return r;
 }
 
 // ------------------------------------------------------------ Pixi
@@ -105,7 +119,9 @@ async function initPixi() {
   updateRenderButton();
   app.ticker.add((t) => {
     scene?.tick(Math.min(0.05, t.deltaMS / 1000));
-    stage3d?.render(renderMode === '3d' ? ((scene as any)?.view3d ?? null) : null);
+    const view = renderMode === '3d' ? ((scene as any)?.view3d ?? null) : null;
+    stage3d?.render(view);
+    if (autoRes.feed(t.deltaMS, !!(stage3d && view))) layout();
   });
   if (state) {
     sceneGame = null;
@@ -202,7 +218,7 @@ socket.on('live', (d: any) => (scene as any)?.onLive?.(d));
 const act = (type: string, data: any = {}) => socket.emit('host:action', { type, data });
 
 // ------------------------------------------------------------ rendu général
-const ambience = createAmbience($('#stage'), { eco });
+const ambience = createAmbience($('#stage'), { eco, lite });
 function render() {
   const s = state;
   $('#app').classList.toggle('lobby', s.mode === 'lobby');
@@ -615,13 +631,34 @@ $('#zoom-out').onclick = () => setAdj(-0.05);
 $('#zoom-in').onclick = () => setAdj(0.05);
 $('#render-mode').onclick = () => setRenderMode(renderMode === '3d' ? '2d' : '3d');
 const qb = $('#quality');
-qb.textContent = eco ? 'ÉCO' : 'HD';
-qb.title = eco ? 'Qualité éco (fluide sur petite TV) — cliquer pour passer en HD' : 'Qualité HD — cliquer pour passer en éco (petite TV, boîtier)';
+const Q_NEXT: Record<Quality, Quality> = { hd: 'eco', eco: 'lite', lite: 'hd' };
+const Q_LABEL: Record<Quality, string> = { hd: 'HD', eco: 'ÉCO', lite: 'LÉGER' };
+qb.textContent = Q_LABEL[quality];
+qb.title = {
+  hd: 'Qualité HD — cliquer pour passer en éco (petite TV, boîtier)',
+  eco: 'Qualité éco (fluide sur petite TV) — cliquer pour passer en léger',
+  lite: 'Qualité légère (TV peu puissante : moins de pixels, décors figés) — cliquer pour passer en HD',
+}[quality];
 // l'anticrénelage se choisit à la création du contexte WebGL : on recharge (la partie reprend toute seule)
 qb.onclick = () => {
-  localStorage.setItem(QUALITY_KEY, eco ? 'hd' : 'eco');
+  localStorage.setItem(QUALITY_KEY, Q_NEXT[quality]);
   location.reload();
 };
+// compteur de diagnostic (?diag, ou ↑ ↑ ↓ ↓ à la télécommande)
+setupDiag(() => {
+  const c3 = document.querySelector('#canvas3d canvas') as HTMLCanvasElement | null;
+  const cp = app.renderer ? (app.canvas as HTMLCanvasElement) : undefined; // avant l'init de Pixi, ses accesseurs lèvent une erreur
+  const chrome = navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? '?';
+  return {
+    'FPS 3D': autoRes.fps ? autoRes.fps.toFixed(1) + ` (cible ${eco ? 30 : 60})` : '— (pas de scène 3D affichée)',
+    Rendu: `${renderMode.toUpperCase()}${stage3d ? '' : ' (3D indisponible)'} · qualité ${Q_LABEL[quality]}${localStorage.getItem(QUALITY_KEY) ? '' : ' (auto)'}`,
+    'Rés. 3D': c3 ? `${c3.width}×${c3.height} px (échelle auto ${Math.round(autoRes.scale * 100)} %)` : '—',
+    'Rés. 2D': cp ? `${cp.width}×${cp.height} px` : '—',
+    Écran: `${innerWidth}×${innerHeight} CSS · DPR ${devicePixelRatio} · zoom ${zoom.toFixed(2)} · ${screen.width}×${screen.height}`,
+    GPU: `${gpu.renderer} · WebGL ${gpu.webgl}${gpu.weak ? ' · faible' : ''}`,
+    Appareil: `${navigator.hardwareConcurrency || '?'} cœurs · ${(navigator as any).deviceMemory ?? '?'} Go · Chrome ${chrome}${isTvApp ? ' · appli TV' : ''}`,
+  };
+});
 // ---- volumes (musique d'ambiance / effets), mémorisés sur cet écran
 const VOL_KEY = 'casinholic-volumes';
 const vols: { mus: number; sfx: number; musOff: boolean; sfxOff: boolean } = { mus: 30, sfx: 100, musOff: false, sfxOff: false, ...JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') };
@@ -656,9 +693,10 @@ $('#sfx-val').onclick = () => {
 };
 applyVolumes();
 // la musique démarre au premier geste (règle des navigateurs) ; l'appli TV l'autorise d'emblée
-if (isTvApp) startMusic();
-document.addEventListener('pointerdown', () => startMusic());
-document.addEventListener('keydown', () => startMusic());
+// tentative dès le chargement : toujours acceptée dans l'appli TV, et souvent dans Chrome (site sur lequel on a déjà
+// écouté du son). Si le navigateur refuse, elle repart au premier geste (clic, touche de clavier ou de télécommande).
+startMusic();
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => startMusic(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => pauseMusic(document.hidden && isTvApp));
 $('#fullscreen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 document.addEventListener('pointerdown', unlockAudio, { once: false });

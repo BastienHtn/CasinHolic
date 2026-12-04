@@ -2,6 +2,8 @@
 // des billets jetés sur la table, une carte qui glisse sur le feutre. Uniquement des éléments DOM transformés
 // (composités par le GPU), un seul événement à la fois, rien du tout hors du salon.
 import gsap from 'gsap';
+import { BILLS } from '../../shared/quick.ts';
+import { billHtml } from '../shared/quick-html.ts';
 
 const svgUrl = (s: string) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
 
@@ -17,41 +19,32 @@ function chipFace(c: (typeof CHIPS)[number]) {
   const spots = [0, 60, 120, 180, 240, 300].map((a) => `<rect x="-7" y="-50" width="14" height="13" rx="1" transform="rotate(${a})"/>`).join('');
   return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><circle r="50" fill="${c.base}"/><g fill="${cream}">${spots}</g>
     <circle r="35" fill="none" stroke="${cream}" stroke-width="2" stroke-dasharray="4 3"/><circle r="28" fill="${c.inner}" stroke="#e8c56a" stroke-width="2.4"/>
-    <text y="11" text-anchor="middle" font-size="31" font-family="Limelight,Righteous,serif" fill="#e8c56a">$</text></svg>`);
+    <text y="11" text-anchor="middle" font-size="32" font-weight="700" font-family="Righteous,Georgia,serif" fill="#e8c56a">€</text></svg>`);
 }
-function chipEdge(c: (typeof CHIPS)[number]) {
-  const spots = [0, 60, 120, 180, 240, 300].map((a) => `<rect x="-7" y="-50" width="14" height="10" transform="rotate(${a})"/>`).join('');
-  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100"><circle r="50" fill="${c.dark}"/><g fill="#b8ad97">${spots}</g></svg>`);
-}
-const BILL = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 60"><rect width="130" height="60" rx="3" fill="#d4e6c3"/>
-  <g stroke="#9cc28c" stroke-width=".8">${Array.from({ length: 12 }, (_, i) => `<path d="M${8 + i * 10} 6 q5 24 0 48" fill="none"/>`).join('')}</g>
-  <rect x="4" y="4" width="122" height="52" rx="2" fill="none" stroke="#3f7a4a" stroke-width="2"/>
-  <ellipse cx="65" cy="30" rx="16" ry="19" fill="#b6d8a6" stroke="#3f7a4a" stroke-width="1.5"/>
-  <text x="65" y="39" font-size="25" text-anchor="middle" fill="#2e5e38" font-family="Limelight,Righteous,serif">$</text>
-  <g font-family="Righteous,sans-serif" font-size="12" fill="#2e5e38"><text x="10" y="19">100</text><text x="120" y="51" text-anchor="end">100</text></g></svg>`);
-
 const RANKS = ['A', 'K', 'Q', 'J', '10', '7'];
 const SUITS = [{ s: '♠', red: false }, { s: '♥', red: true }, { s: '♦', red: true }, { s: '♣', red: false }];
 
 const CSS = `
 #ambience{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;perspective:1400px}
 #ambience>*{position:absolute;left:0;top:0;will-change:transform,opacity}
-.amb-chip{width:60px;height:60px;transform-style:preserve-3d}
-.amb-chip>i{position:absolute;inset:0;border-radius:50%;background-size:100% 100%}
-.amb-chip>i{background-image:var(--edge)}.amb-chip>i.f{background-image:var(--face)}
+.amb-chip{width:72px;height:72px;transform-style:preserve-3d}
+.amb-chip>i{position:absolute;inset:0;border-radius:50%;background:var(--face) 0 0/100% 100%}
+/* tranche : vrai cylindre CSS 3D, facettes dressées tout autour du bord (bandes couleur / crème comme un vrai jeton) */
+.amb-chip>s{position:absolute;backface-visibility:visible}
 .amb-shadow{border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,.25) 60%,transparent)}
-.amb-bill{width:130px;height:60px;background-size:100% 100%;border-radius:3px}
-.amb-card{width:74px;height:104px;border-radius:7px;background:#fbf8f1;border:1px solid #d9d2c3;box-shadow:0 2px 5px rgba(0,0,0,.45);
-  font:700 17px/1 Georgia,serif;color:#16161a}
+.amb-bill{width:180px;height:90px;border-radius:6px}
+.amb-bill>.cz-bill{display:flex}
+.amb-card{width:86px;height:120px;border-radius:9px;background:#fbf8f1;border:1px solid #d9d2c3;box-shadow:0 2px 5px rgba(0,0,0,.45);
+  font:700 20px/1 Georgia,serif;color:#16161a}
 .amb-card.red{color:#c3102c}
-.amb-card b{position:absolute;left:6px;top:6px;text-align:center;font-weight:700}
-.amb-card b+b{left:auto;top:auto;right:6px;bottom:6px;transform:rotate(180deg)}
-.amb-card span{position:absolute;inset:0;display:grid;place-items:center;font-size:44px}
+.amb-card b{position:absolute;left:8px;top:8px;text-align:center;font-weight:700}
+.amb-card b+b{left:auto;top:auto;right:8px;bottom:8px;transform:rotate(180deg)}
+.amb-card span{position:absolute;inset:0;display:grid;place-items:center;font-size:52px}
 `;
 
 type Pt = { x: number; y: number };
 
-export function createAmbience(stage: HTMLElement, opts: { eco?: boolean } = {}) {
+export function createAmbience(stage: HTMLElement, opts: { eco?: boolean; lite?: boolean } = {}) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -100,7 +93,7 @@ export function createAmbience(stage: HTMLElement, opts: { eco?: boolean } = {})
 
   // ---------------------------------------------------------------- jeton
   function chip() {
-    const R = 30, TH = 10; // TH : épaisseur (px), une couche par pixel
+    const R = 36, TH = 11; // TH : épaisseur de la tranche (px)
     const to = freeSpot(R + 20);
     if (!to) return;
     const c = CHIPS[(Math.random() * CHIPS.length) | 0];
@@ -112,11 +105,11 @@ export function createAmbience(stage: HTMLElement, opts: { eco?: boolean } = {})
     let best: { frames: number[][]; start: Pt } | null = null;
     for (let tryN = 0; tryN < 16; tryN++) {
       const frames: number[][] = [];
-      let x = 0, y = 0, hd = Math.random() * Math.PI * 2, roll = 0, phi = 10, om = 0;
+      let x = 0, y = 0, hd = Math.random() * Math.PI * 2, roll = 0, phi = 3, om = 0;
       for (let t = 0; t < T1; t += dt) {
         const u = t / T1, v = v0 * (1 - u);
-        phi = 10 + 30 * u ** 2.4 + 3 * Math.sin(t * 8) * u;
-        om = (s * v * Math.sin((phi * Math.PI) / 180)) / (5 * R);
+        phi = 3 + 14 * u ** 3 + 2 * Math.sin(t * 8) * u; // presque à la verticale : vu du dessus, surtout la tranche
+        om = (s * v * Math.sin((phi * Math.PI) / 180)) / (2.5 * R);
         hd += om * dt;
         x += v * Math.cos(hd) * dt;
         y += v * Math.sin(hd) * dt;
@@ -147,10 +140,16 @@ export function createAmbience(stage: HTMLElement, opts: { eco?: boolean } = {})
     shadow.className = 'amb-shadow';
     const el = document.createElement('div');
     el.className = 'amb-chip';
-    const face = chipFace(c), edge = chipEdge(c);
-    el.style.setProperty('--face', face);
-    el.style.setProperty('--edge', edge);
-    el.innerHTML = Array.from({ length: TH + 1 }, (_, i) => `<i class="${i === 0 || i === TH ? 'f' : ''}" style="transform:translateZ(${TH / 2 - i}px)"></i>`).join('');
+    el.style.setProperty('--face', chipFace(c));
+    const N = opts.lite ? 14 : 28, side = 2 * R * Math.tan(Math.PI / N) + 0.6, ap = R - 0.4;
+    const edgeCol = (i: number) => (i % (N / 7) === 0 ? ['#cfc6b0', cream] : [c.dark, c.base]);
+    el.innerHTML =
+      `<i style="transform:translateZ(${TH / 2}px)"></i><i style="transform:translateZ(${-TH / 2}px) rotateY(180deg)"></i>` +
+      Array.from({ length: N }, (_, i) => {
+        const [d, l] = edgeCol(i);
+        return `<s style="left:${R - side / 2}px;top:${R - TH / 2}px;width:${side}px;height:${TH}px;` +
+          `background:linear-gradient(${d},${l} 45%,${d});transform:rotateZ(${(i * 360) / N}deg) translateY(${ap}px) rotateX(90deg)"></s>`;
+      }).join('');
     layer.append(shadow, el);
     const st = { f: 0 };
     const draw = () => {
@@ -172,24 +171,24 @@ export function createAmbience(stage: HTMLElement, opts: { eco?: boolean } = {})
 
   // ---------------------------------------------------------------- billets
   function bills() {
-    const to = freeSpot(70);
+    const to = freeSpot(110);
     if (!to) return;
     const n = 2 + ((Math.random() * 3) | 0);
     const { w, h } = size();
     // lancés depuis le bord le plus proche, comme par un joueur assis à la table
-    const from = { x: to.x + (to.x < w / 2 ? -1 : 1) * 120, y: h + 140 };
+    const from = { x: to.x + (to.x < w / 2 ? -1 : 1) * 120, y: h + 200 };
     const els: HTMLElement[] = [];
     const tl = gsap.timeline();
     for (let i = 0; i < n; i++) {
       const b = document.createElement('div');
       b.className = 'amb-bill';
-      b.style.backgroundImage = BILL;
+      b.innerHTML = billHtml(BILLS[(Math.random() * BILLS.length) | 0], 180); // mêmes billets qu'au Guichet
       layer.appendChild(b);
       els.push(b);
-      const land = { x: to.x + (Math.random() - 0.5) * 90 - 65, y: to.y + (Math.random() - 0.5) * 60 - 30 };
+      const land = { x: to.x + (Math.random() - 0.5) * 130 - 90, y: to.y + (Math.random() - 0.5) * 80 - 45 };
       const rot = (Math.random() - 0.5) * 70;
       const d = 0.75 + Math.random() * 0.25, at = i * 0.09;
-      gsap.set(b, { x: from.x - 65 + (Math.random() - 0.5) * 60, y: from.y, rotation: rot - 160 + Math.random() * 60, scale: 1.9,
+      gsap.set(b, { x: from.x - 90 + (Math.random() - 0.5) * 80, y: from.y, rotation: rot - 160 + Math.random() * 60, scale: 1.9,
         rotationX: 50, boxShadow: '0 40px 30px rgba(0,0,0,.18)' });
       tl.to(b, { x: land.x, y: land.y, duration: d, ease: 'power2.out' }, at)
         .to(b, { scale: 1, duration: d, ease: 'power2.in' }, at) // retombe vers le tapis
@@ -205,7 +204,7 @@ export function createAmbience(stage: HTMLElement, opts: { eco?: boolean } = {})
 
   // ---------------------------------------------------------------- carte
   function card() {
-    const to = freeSpot(70);
+    const to = freeSpot(90);
     if (!to) return;
     const r = RANKS[(Math.random() * RANKS.length) | 0], su = SUITS[(Math.random() * 4) | 0];
     const el = document.createElement('div');
@@ -216,10 +215,10 @@ export function createAmbience(stage: HTMLElement, opts: { eco?: boolean } = {})
     const from = offscreenFrom(to, ang, 120);
     const end = (Math.random() - 0.5) * 50;
     const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 200);
-    gsap.set(el, { x: from.x - 37, y: from.y - 52, rotation: end - spin });
+    gsap.set(el, { x: from.x - 43, y: from.y - 60, rotation: end - spin });
     const tl = gsap.timeline();
     const d = 1.1 + Math.random() * 0.4;
-    tl.to(el, { x: to.x - 37, y: to.y - 52, duration: d, ease: 'power3.out' }, 0)
+    tl.to(el, { x: to.x - 43, y: to.y - 60, duration: d, ease: 'power3.out' }, 0)
       .to(el, { rotation: end, duration: d * 1.05, ease: 'power3.out' }, 0);
     rest([el], tl);
   }
@@ -234,7 +233,7 @@ export function createAmbience(stage: HTMLElement, opts: { eco?: boolean } = {})
         last = keys[(Math.random() * keys.length) | 0];
         EVENTS[last]();
       }
-      schedule((opts.eco ? 7 : 5) + Math.random() * 4);
+      schedule((opts.lite ? 10 : opts.eco ? 7 : 5) + Math.random() * 4);
     });
   }
 

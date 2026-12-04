@@ -486,6 +486,23 @@ export class Guichet3DScene extends GuichetScene {
       const tex = canvasTexture(256, 128, (c) => {
         c.fillStyle = ({ 1: '#8fb8a0', 2: '#c9a86a', 5: '#7aa6d6', 10: '#d6857a', 20: '#9b8fd6', 50: '#e0b84a' } as any)[v];
         c.fillRect(0, 0, 256, 128);
+        // mêmes détails que les billets HTML (quick-html.ts) : guillochis, rosace, médaillon ♣, valeur dans le coin
+        c.lineWidth = 1;
+        c.strokeStyle = 'rgba(255,255,255,.12)';
+        for (let k = -128; k < 256; k += 8) { c.beginPath(); c.moveTo(k, 128); c.lineTo(k + 74, 0); c.stroke(); }
+        c.strokeStyle = 'rgba(0,0,0,.08)';
+        for (let k = 0; k < 384; k += 8) { c.beginPath(); c.moveTo(k, 128); c.lineTo(k - 74, 0); c.stroke(); }
+        c.strokeStyle = 'rgba(0,0,0,.1)';
+        for (let rr = 6; rr < 60; rr += 6) { c.beginPath(); c.arc(205, 64, rr, 0, Math.PI * 2); c.stroke(); }
+        c.fillStyle = 'rgba(255,255,255,.3)';
+        c.beginPath(); c.ellipse(52, 64, 28, 38, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 2; c.stroke();
+        c.fillStyle = 'rgba(0,0,0,.16)';
+        c.font = '40px serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('♣', 52, 66);
+        c.fillStyle = 'rgba(29,20,6,.7)';
+        c.font = '22px Righteous, sans-serif'; c.textAlign = 'right';
+        c.fillText(String(v), 234, 26);
         c.strokeStyle = 'rgba(255,255,255,.6)';
         c.lineWidth = 8;
         c.strokeRect(8, 8, 240, 112);

@@ -7,11 +7,22 @@ function ensureCss() {
   cssDone = true;
   const st = document.createElement('style');
   st.textContent = `
-  .cz-bill{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:6px;
-    background:linear-gradient(135deg,color-mix(in srgb,var(--bc) 85%,#fff),var(--bc) 55%,color-mix(in srgb,var(--bc) 70%,#000));
-    box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),inset 0 0 0 5px rgba(0,0,0,.12),0 2px 5px rgba(0,0,0,.4);
+  .cz-bill{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:6px;overflow:hidden;
+    background:
+      radial-gradient(circle at 80% 50%,transparent 0 18%,rgba(255,255,255,.16) 18.5% 19.5%,transparent 20% 25%,rgba(255,255,255,.12) 25.5% 26.5%,transparent 27%),
+      repeating-radial-gradient(circle at 80% 50%,rgba(0,0,0,.07) 0 1px,transparent 1px 4px),
+      repeating-linear-gradient(60deg,rgba(255,255,255,.09) 0 1px,transparent 1px 5px),
+      repeating-linear-gradient(-60deg,rgba(0,0,0,.06) 0 1px,transparent 1px 5px),
+      linear-gradient(135deg,color-mix(in srgb,var(--bc) 85%,#fff),var(--bc) 55%,color-mix(in srgb,var(--bc) 70%,#000));
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),inset 0 0 0 5px rgba(0,0,0,.12),inset 0 0 0 6px rgba(255,255,255,.18),0 2px 5px rgba(0,0,0,.4);
     font-family:Righteous,Trebuchet MS,sans-serif;color:#1d1406;text-shadow:0 1px 0 rgba(255,255,255,.5)}
-  .cz-bill::before{content:'';position:absolute;left:10%;top:22%;bottom:22%;width:22%;border-radius:50%;background:rgba(255,255,255,.28)}
+  /* filigrane : médaillon ovale à rayures avec un ♣ */
+  .cz-bill::before{content:'♣';position:absolute;left:9%;top:20%;bottom:20%;width:23%;border-radius:50%;
+    display:grid;place-items:center;font-size:.55em;color:rgba(0,0,0,.16);text-shadow:none;
+    background:repeating-radial-gradient(ellipse,rgba(255,255,255,.32) 0 1px,rgba(255,255,255,.18) 1px 3px);
+    box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+  /* valeur répétée dans le coin, en petit */
+  .cz-bill::after{content:attr(data-v);position:absolute;right:7%;top:9%;font-size:.3em;line-height:1;opacity:.7}
   .cz-bill b{position:relative;font-weight:400}
   .cz-bundle{position:relative;display:inline-block}
   .cz-bundle .cz-bill{position:absolute;left:0}
@@ -28,7 +39,7 @@ function ensureCss() {
 export function billHtml(v: number, w = 90) {
   ensureCss();
   const h = Math.round(w * 0.5);
-  return `<span class="cz-bill" style="--bc:${BILL_COLORS[v] ?? '#aaa'};width:${w}px;height:${h}px;font-size:${Math.round(h * 0.55)}px"><b>${v} €</b></span>`;
+  return `<span class="cz-bill" data-v="${v}" style="--bc:${BILL_COLORS[v] ?? '#aaa'};width:${w}px;height:${h}px;font-size:${Math.round(h * 0.55)}px"><b>${v} €</b></span>`;
 }
 
 /** Liasse : 3 billets un peu décalés. */
