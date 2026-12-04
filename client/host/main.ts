@@ -1,4 +1,4 @@
-import { Application, Container } from 'pixi.js';
+import { Application, Container, UPDATE_PRIORITY } from 'pixi.js';
 import gsap from 'gsap';
 import QRCode from 'qrcode';
 import { io } from 'socket.io-client';
@@ -79,6 +79,10 @@ const eco = quality !== 'hd'; // le profil léger inclut tout le profil éco
 if (eco) document.documentElement.classList.add('eco');
 if (lite) document.documentElement.classList.add('lite');
 const autoRes = new AutoRes(eco ? 30 : 60, lite ? 0.55 : 0.5);
+// temps de calcul par image (affichés par le compteur de diagnostic) et expérience en cours
+const prof = { tick: 0, r3d: 0, pixi: 0, frames: 0 };
+let profShown = { tick: 0, r3d: 0, pixi: 0 };
+let skip3d = false;
 let zoom = 1; // taille de l'affichage (A− / A+), voir plus bas
 /** Pixels réellement calculés par pixel CSS : le zoom CSS ne change pas devicePixelRatio, on le compte nous-mêmes. */
 function pixelRatios() {
@@ -117,10 +121,21 @@ async function initPixi() {
   }
   if (!stage3d) renderMode = '2d';
   updateRenderButton();
+  // temps de rendu de Pixi : il dessine dans son propre écouteur (priorité LOW), on l'encadre
+  let pixiT0 = 0;
+  app.ticker.add(() => void (pixiT0 = performance.now()), null, UPDATE_PRIORITY.LOW + 1);
+  app.ticker.add(() => {
+    prof.pixi += performance.now() - pixiT0;
+    prof.frames++;
+  }, null, UPDATE_PRIORITY.UTILITY);
   app.ticker.add((t) => {
+    const t0 = performance.now();
     scene?.tick(Math.min(0.05, t.deltaMS / 1000));
-    const view = renderMode === '3d' ? ((scene as any)?.view3d ?? null) : null;
+    const t1 = performance.now();
+    const view = renderMode === '3d' && !skip3d ? ((scene as any)?.view3d ?? null) : null;
     stage3d?.render(view);
+    prof.tick += t1 - t0;
+    prof.r3d += performance.now() - t1;
     if (autoRes.feed(t.deltaMS, !!(stage3d && view))) layout();
   });
   if (state) {
@@ -645,20 +660,41 @@ qb.onclick = () => {
   location.reload();
 };
 // compteur de diagnostic (?diag, ou ↑ ↑ ↓ ↓ à la télécommande)
+const expCss = document.createElement('style');
+const cssExp = (name: string, css: string, extra?: (on: boolean) => void) => ({
+  name,
+  on: () => { expCss.textContent = css; document.head.appendChild(expCss); extra?.(true); },
+  off: () => { expCss.remove(); extra?.(false); },
+});
 setupDiag(() => {
+  if (prof.frames >= 10) {
+    const k = 1 / prof.frames;
+    profShown = { tick: prof.tick * k, r3d: prof.r3d * k, pixi: prof.pixi * k };
+    prof.tick = prof.r3d = prof.pixi = prof.frames = 0;
+  }
+  const ri = stage3d?.renderer.info;
   const c3 = document.querySelector('#canvas3d canvas') as HTMLCanvasElement | null;
   const cp = app.renderer ? (app.canvas as HTMLCanvasElement) : undefined; // avant l'init de Pixi, ses accesseurs lèvent une erreur
   const chrome = navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? '?';
   return {
     'FPS 3D': autoRes.fps ? autoRes.fps.toFixed(1) + ` (cible ${eco ? 30 : 60})` : '— (pas de scène 3D affichée)',
     Rendu: `${renderMode.toUpperCase()}${stage3d ? '' : ' (3D indisponible)'} · qualité ${Q_LABEL[quality]}${localStorage.getItem(QUALITY_KEY) ? '' : ' (auto)'}`,
+    'Calcul/img': `${(profShown.tick + profShown.r3d + profShown.pixi).toFixed(1)} ms (jeu ${profShown.tick.toFixed(1)} · 3D ${profShown.r3d.toFixed(1)} · 2D ${profShown.pixi.toFixed(1)})`,
+    'Scène 3D': ri ? `${ri.render.calls} dessins · ${Math.round(ri.render.triangles / 1000)}k triangles · ${ri.memory.textures} textures` : '—',
     'Rés. 3D': c3 ? `${c3.width}×${c3.height} px (échelle auto ${Math.round(autoRes.scale * 100)} %)` : '—',
     'Rés. 2D': cp ? `${cp.width}×${cp.height} px` : '—',
     Écran: `${innerWidth}×${innerHeight} CSS · DPR ${devicePixelRatio} · zoom ${zoom.toFixed(2)} · ${screen.width}×${screen.height}`,
     GPU: `${gpu.renderer} · WebGL ${gpu.webgl}${gpu.weak ? ' · faible' : ''}`,
     Appareil: `${navigator.hardwareConcurrency || '?'} cœurs · ${(navigator as any).deviceMemory ?? '?'} Go · Chrome ${chrome}${isTvApp ? ' · appli TV' : ''}`,
   };
-});
+}, [
+  { name: 'normal' },
+  cssExp('sans fond de feutre', '#app{background:#0b3a22 !important}'),
+  cssExp('sans 2D (Pixi)', '#canvas{display:none !important}', (on) => (world.renderable = !on)),
+  cssExp('sans 3D', '#canvas3d{display:none !important}', (on) => (skip3d = on)),
+  cssExp('sans interface (HUD, barres)', '#hud,#topbar,#sidebar,#overlay{visibility:hidden !important}'),
+  cssExp('2D et 3D seules', '#app{background:#0b3a22 !important}#hud,#topbar,#sidebar,#overlay{visibility:hidden !important}'),
+]);
 // ---- volumes (musique d'ambiance / effets), mémorisés sur cet écran
 const VOL_KEY = 'casinholic-volumes';
 const vols: { mus: number; sfx: number; musOff: boolean; sfxOff: boolean } = { mus: 30, sfx: 100, musOff: false, sfxOff: false, ...JSON.parse(localStorage.getItem(VOL_KEY) ?? '{}') };

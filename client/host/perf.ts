@@ -40,6 +40,10 @@ export class AutoRes {
   private frames = 0;
   private good = 0;
   private noRaiseUntil = 0;
+  /** dernière baisse : FPS et échelle d'avant, pour vérifier qu'elle a servi à quelque chose */
+  private lastDrop: { fps: number; scale: number } | null = null;
+  /** baisser n'aide pas sur cet appareil (goulet ailleurs que dans les pixels 3D) : on ne pixelise plus pour rien */
+  private noLowerUntil = 0;
   constructor(private targetFps: number, private floor: number) {}
 
   /** Renvoie true si l'échelle a changé (il faut alors refaire la mise en page du rendu). */
@@ -57,7 +61,18 @@ export class AutoRes {
     this.fps = fps;
     this.acc = this.frames = 0;
     const now = performance.now();
-    if (fps < this.targetFps * 0.85 && this.scale > this.floor) {
+    if (this.lastDrop) {
+      const drop = this.lastDrop;
+      this.lastDrop = null;
+      if (fps < drop.fps * 1.08) {
+        // moins de 8 % de gain : on rend la résolution et on n'y touche plus pendant 2 minutes
+        this.scale = drop.scale;
+        this.noLowerUntil = now + 120000;
+        return true;
+      }
+    }
+    if (fps < this.targetFps * 0.85 && this.scale > this.floor && now > this.noLowerUntil) {
+      this.lastDrop = { fps, scale: this.scale };
       // trop lent : on baisse franchement, et on évite de remonter tout de suite (pas de yoyo)
       this.scale = Math.max(this.floor, this.scale * 0.82);
       this.good = 0;
@@ -78,8 +93,20 @@ export class AutoRes {
 // ---------------------------------------------------------------- compteur de diagnostic
 const DIAG_KEY = 'casinholic-diag';
 
-/** Affiche un petit panneau de mesures. `info` est appelée deux fois par seconde. */
-export function setupDiag(info: () => Record<string, string | number>) {
+export type Experiment = { name: string; on?: () => void; off?: () => void };
+
+/**
+ * Affiche un petit panneau de mesures. `info` est appelée deux fois par seconde.
+ * `experiments` : quand le panneau est affiché, ← / → coupent tour à tour une partie du rendu (fond, 2D, 3D…)
+ * pour voir sur l'appareil ce qui coûte vraiment des images/s.
+ */
+export function setupDiag(info: () => Record<string, string | number>, experiments: Experiment[] = []) {
+  let exp = 0;
+  const setExp = (i: number) => {
+    experiments[exp]?.off?.();
+    exp = experiments.length ? (i + experiments.length) % experiments.length : 0;
+    experiments[exp]?.on?.();
+  };
   let el: HTMLDivElement | null = null;
   let timer = 0;
   let raf = 0;
@@ -110,6 +137,7 @@ export function setupDiag(info: () => Record<string, string | number>) {
       raf = requestAnimationFrame(loop);
       const upd = () => {
         const lines = [`FPS écran  ${fps.toFixed(1)}  (pire image ${worstShown.toFixed(0)} ms)`];
+        if (experiments.length) lines.push(`Expérience ← ${exp + 1}/${experiments.length} ${experiments[exp].name} →`);
         try {
           for (const [k, v] of Object.entries(info())) lines.push(`${k.padEnd(10)} ${v}`);
         } catch (e) {
@@ -120,6 +148,7 @@ export function setupDiag(info: () => Record<string, string | number>) {
       upd();
       timer = window.setInterval(upd, 500);
     } else if (!on && el) {
+      setExp(0); // on remet tout en place en masquant le panneau
       el.remove();
       el = null;
       clearInterval(timer);
@@ -137,6 +166,6 @@ export function setupDiag(info: () => Record<string, string | number>) {
     if (keys.length === 4 && keys.every((x, i) => x.k === seq[i])) {
       keys = [];
       show(!el);
-    }
+    } else if (el && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) setExp(exp + (e.key === 'ArrowRight' ? 1 : -1));
   });
 }
